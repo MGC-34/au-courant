@@ -240,7 +240,7 @@ const VUES = {
       <div class="panneau"><h2>${TR(`Leçon par leçon`, `Lesson by lesson`)}</h2><table class="tableau"><thead><tr>${TR(`<th>Leçon</th>`, `<th>Lesson</th>`)}${TR(`<th>Maîtrise</th>`, `<th>Mastery</th>`)}<th class="cache-mobile">${TR(`Apprise le`, `Learned on`)}</th><th>${TR(`Prochain rappel`, `Next review`)}</th></tr></thead><tbody>${LECONS.map(l => { const a = apprise(l), m = Math.round(maitrise(l) * 100); return `<tr class="${a ? "" : "discret"}"><td><button type="button" data-l="${l.id}">${l.n}. ${l.t}</button></td><td>${a ? `<span class="jauge" role="img" aria-label="${m}${PC}" title="${m}${PC}"><i style="width:${m}%"></i></span>` : TR("à découvrir", "not started")}</td><td class="cache-mobile">${a ? new Date(S.faites[l.id]).toLocaleDateString(REGION, { day: "numeric", month: "short", year: "numeric" }) : ""}</td><td>${a ? quand(l) : ""}</td></tr>`; }).join("")}</tbody></table></div>
       <div class="panneau"><h2>${TR(`Sauvegarde</h2>`, `Backup</h2>`)}<p>${TR(`Ta progression et tes projets sont enregistrés sur cet appareil. Exporte-la pour la garder ou la transférer.`, `Your progress and projects are saved on this device. Export them to keep a copy or move them elsewhere.`)}</p><div class="actions"><button type="button" class="bouton second" id="exp">${TR(`Exporter</button>`, `Export</button>`)}<button type="button" class="bouton second" id="imp">${TR(`Importer</button>`, `Import</button>`)}<button type="button" class="bouton danger" id="raz">${TR(`Tout effacer</button>`, `Erase everything</button>`)}</div><input type="file" id="fic" accept=".json" hidden></div>`;
     $$("[data-l]", v).forEach(b => b.onclick = () => ouvrirLecon(parId[b.dataset.l]));
-    $("#exp").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })); a.download = `au-courant-${cleJour()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e3); };
+    $("#exp").onclick = exporter;
     $("#imp").onclick = () => $("#fic").click();
     $("#fic").onchange = async e => {
       const fi = e.target.files[0]; if (!fi) return;
@@ -286,6 +286,7 @@ function tracer() {
   $(".pistes", c).innerHTML = bas + haut;
 }
 
+function exporter() { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })); a.download = `au-courant-${cleJour()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e3); }
 function theme() {
   const n = S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "noir" : "blanc");
   document.documentElement.dataset.theme = n;
@@ -297,8 +298,45 @@ $("#langue").textContent = TR("English", "Français"); $("#langue").lang = TR("e
 $("#langue").onclick = () => { try { localStorage.setItem(CLE_LANGUE, TR("en", "fr")); } catch { } location.reload(); };
 $("#theme").onclick = () => { S.theme = document.documentElement.dataset.theme === "noir" ? "blanc" : "noir"; sauver(); theme(); };
 function pastille() { const n = dus().length, p = $("#pastille"); p.hidden = !n; p.textContent = n; }
+/* ---------- Réservé à l'appli installée ----------
+   Sur le site, un onglet de navigateur ne montre que la page d'installation. L'appli Windows et les fichiers locaux ne sont pas concernés. */
+const FENETRE_APPLI = matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: minimal-ui)");
+const enAppli = () => {
+  let vu = FENETRE_APPLI.matches || navigator.standalone === true;
+  /* F11 dans l'appli change le mode d'affichage : on se souvient de cette fenêtre. */
+  try { if (vu) sessionStorage.setItem("aucourant.appli", "1"); else vu = sessionStorage.getItem("aucourant.appli") === "1"; } catch { }
+  return vu;
+};
+let aInstaller = (/\.github\.io$/.test(location.hostname) || location.port === "5541") && !enAppli(), invite = null, installee = false;
+addEventListener("beforeinstallprompt", e => { if (!aInstaller) return; e.preventDefault(); invite = e; afficher(); });
+addEventListener("appinstalled", () => { invite = null; installee = true; if (aInstaller) afficher(); });
+FENETRE_APPLI.addEventListener("change", () => { if (aInstaller && enAppli()) { aInstaller = false; afficher(); } });
+function marcheASuivre() {
+  const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+  const T = {
+    ios: ["iPhone, iPad", TR("Touche <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>.", "Tap <b>Share</b>, then <b>Add to Home Screen</b>.")],
+    android: ["Android (Chrome)", TR("Ouvre le menu <b>⋮</b>, puis <b>Ajouter à l'écran d'accueil</b> et <b>Installer</b>.", "Open the <b>⋮</b> menu, then <b>Add to Home screen</b> and <b>Install</b>.")],
+    edge: [TR("Ordinateur (Edge)", "Computer (Edge)"), TR("Ouvre le menu <b>…</b>, puis <b>Applications</b> et <b>Installer ce site en tant qu'application</b>.", "Open the <b>…</b> menu, then <b>Apps</b> and <b>Install this site as an app</b>.")],
+    chrome: [TR("Ordinateur (Chrome)", "Computer (Chrome)"), TR("Clique sur l'icône d'installation, à droite de la barre d'adresse.", "Click the install icon on the right of the address bar.")],
+    safari: ["Mac (Safari)", TR("Ouvre le menu <b>Fichier</b>, puis <b>Ajouter au Dock</b>.", "Open the <b>File</b> menu, then <b>Add to Dock</b>.")]
+  };
+  const ici = ios ? "ios" : /Firefox/.test(u) ? null : /Android/.test(u) ? "android" : /Edg\//.test(u) ? "edge" : /Chrome\//.test(u) ? "chrome" : /Safari\//.test(u) ? "safari" : null;
+  return { ici: ici && T[ici], autres: Object.keys(T).filter(k => k !== ici).map(k => T[k]) };
+}
+function pageInstaller(v) {
+  const { ici, autres } = marcheASuivre(), n = Object.keys(S.faites).length + Object.keys(S.cartes).length + (S.atelier ? 1 : 0);
+  v.innerHTML = `<section class="installer"><img src="icone-192.png" alt="" width="96" height="96"><h1>${installee ? TR("Au courant est installée.", "Au courant is installed.") : TR("Installe Au courant.", "Install Au courant.")}</h1>
+    ${installee ? `<p>${TR("Ouvre-la depuis son icône, puis ferme cet onglet.", "Open it from its icon, then close this tab.")}</p>` : `<p>${TR("28 leçons d'électronique et un atelier 3D, dans une appli gratuite qui marche sans internet. Elle s'utilise installée, pas dans le navigateur.", "28 electronics lessons and a 3D workshop, in a free app that works offline. It runs as an installed app, not in the browser.")}</p>
+    ${invite ? `<button type="button" class="bouton" id="inst">${TR("Installer l'appli", "Install the app")}</button>` : `<p class="panneau">${ici ? ici[1] : TR("Ce navigateur ne sait pas installer l'appli. Ouvre cette page avec Chrome, Edge ou Safari.", "This browser cannot install the app. Open this page in Chrome, Edge or Safari.")}</p>`}
+    <p class="discret">${TR("Déjà installée ? Ouvre-la depuis son icône.", "Already installed? Open it from its icon.")}</p>
+    <details><summary>${TR("Sur un autre appareil", "On another device")}</summary><ul>${autres.map(([a, b]) => `<li><b>${a}</b><br>${b}</li>`).join("")}</ul></details>`}
+    ${n ? `<p class="discret">${TR("Ta progression faite dans ce navigateur est toujours là. Si l'appli ne la retrouve pas, enregistre-la ici, puis utilise Suivi, « Importer ».", "The progress you made in this browser is still here. If the app does not pick it up, save it here, then use Progress, “Import”.")}</p><button type="button" class="petit" id="expi">${TR("Exporter ma progression", "Export my progress")}</button>` : ""}</section>`;
+  if ($("#inst")) $("#inst").onclick = async () => { const i = invite; invite = null; await i.prompt(); await i.userChoice; if (aInstaller) afficher(); };
+  if ($("#expi")) $("#expi").onclick = exporter;
+}
 let vueCourante;
 function afficher() {
+  if (aInstaller) { document.body.dataset.vue = "installer"; return pageInstaller($("#vue")); }
   const h = location.hash.slice(1), n = Object.hasOwn(VUES, h) ? h : "parcours";
   $$(".barre nav a").forEach(a => a.getAttribute("href") === "#" + n ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   document.body.dataset.vue = n; VUES[n]($("#vue")); pastille();

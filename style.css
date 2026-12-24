@@ -228,3 +228,8 @@ body[data-vue=atelier] { height: 100dvh; display: flex; flex-direction: column; 
 }
 .a-inst::first-letter { text-transform: uppercase; }
 @media (max-width: 760px) { .barre #langue { margin-right: 0; } #langue, #theme { padding: 6px 8px; font-size: .86rem; } .barre nav { gap: 0; overflow-x: auto; } html[lang=en] .barre nav a { font-size: .86rem; padding: 7px 5px; } html[lang=en] #pastille { min-width: 18px; padding: 0 4px; margin-left: 2px; } }
+/* Page d'installation (site ouvert dans un navigateur) */
+[data-vue=installer] .barre nav { visibility: hidden; }
+.installer { max-width: 560px; margin: 0 auto; padding: 5vh 6px 40px; text-align: center; } .installer img { border-radius: 20px; } .installer .panneau { font-size: 1.1rem; } .installer .bouton { margin: 14px 0; }
+.installer details { margin: 18px 0; text-align: left; } .installer summary { cursor: pointer; } .installer li { margin: 10px 0; }
+@media (max-width: 680px) { [data-vue=installer] .barre nav { display: none; } }

@@ -7,11 +7,11 @@ En français par défaut, et en anglais avec le bouton **English** en haut de l'
 
 *Learn electronics from scratch: short lessons, spaced review and a 3D workshop to try circuits before building them. Click **English** at the top of the app.*
 
-**Ouvrir l'appli : <https://mgc-34.github.io/au-courant/>**
+**Installer l'appli : <https://mgc-34.github.io/au-courant/>**
 
 ## Installer l'appli
 
-Elle s'ouvre alors dans sa propre fenêtre et fonctionne sans internet.
+Au courant s'utilise uniquement installée : dans un onglet de navigateur, l'adresse n'affiche que la page d'installation. Une fois installée, elle s'ouvre dans sa propre fenêtre et fonctionne sans internet.
 
 | Appareil | Comment faire |
 |---|---|
