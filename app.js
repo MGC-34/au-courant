@@ -8,9 +8,25 @@ const pl = (n, s, p = s + "s") => `${n} ${(LANGUE === "en" ? n !== 1 : n > 1) ? 
 const cleJour = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const obj = x => x && typeof x === "object" && !Array.isArray(x);
-const valide = d => obj(d) && obj(d.faites) && obj(d.cartes) && obj(d.jours) && Object.values(d.cartes).every(c => obj(c) && ["b", "d", "n", "k", "v"].every(k => Number.isFinite(c[k])) && c.b >= 0 && c.b < DELAIS.length);
+/* Une sauvegarde peut venir de n'importe qui : on vérifie tout, puis on ne recopie que les champs connus, avec le bon type. */
+const nombre = (x, max = 8.64e15) => typeof x === "number" && x >= 0 && x <= max;
+const valide = d => obj(d) && obj(d.faites) && obj(d.cartes) && obj(d.jours)
+  && Object.values(d.faites).every(x => nombre(x))
+  && Object.values(d.cartes).every(c => obj(c) && ["b", "d", "n", "k", "v"].every(k => nombre(c[k])) && Number.isInteger(c.b) && c.b < DELAIS.length)
+  && Object.entries(d.jours).every(([j, n]) => /^\d{4}-\d\d-\d\d$/.test(j) && Number.isInteger(n) && nombre(n, 1e6));
+function nettoyer(d) {
+  const p = vide();
+  for (const l of LECONS) {
+    if (Object.hasOwn(d.faites, l.id)) p.faites[l.id] = d.faites[l.id];
+    l.x.forEach((_, i) => { const id = l.id + "." + i; if (Object.hasOwn(d.cartes, id)) { const { b, d: du, n, k, v } = d.cartes[id]; p.cartes[id] = { b, d: du, n, k, v }; } });
+  }
+  for (const [j, n] of Object.entries(d.jours)) p.jours[j] = n;
+  if (d.theme === "noir" || d.theme === "blanc") p.theme = d.theme;
+  if (atelierValide(d.atelier)) p.atelier = nettoyerAtelier(d.atelier);
+  return p;
+}
 let S = vide(), stockage = true;
-try { const d = JSON.parse(localStorage.getItem(CLE)); if (valide(d)) { S = Object.assign(vide(), d); if (S.atelier && !atelierValide(S.atelier)) S.atelier = null; } } catch { }
+try { const d = JSON.parse(localStorage.getItem(CLE)); if (valide(d)) S = nettoyer(d); } catch { }
 function sauver() { try { localStorage.setItem(CLE, JSON.stringify(S)); stockage = true; } catch { stockage = false; } }
 
 /* ---------- Répétition espacée ---------- */
@@ -244,10 +260,10 @@ const VUES = {
     $("#imp").onclick = () => $("#fic").click();
     $("#fic").onchange = async e => {
       const fi = e.target.files[0]; if (!fi) return;
-      let d; try { d = JSON.parse(await fi.text()); } catch { }
+      let d; try { if (fi.size < 2e7) d = JSON.parse(await fi.text()); } catch { }
       e.target.value = "";
       if (!valide(d) || (d.atelier && !atelierValide(d.atelier))) return dialogue(TR(`<h2>Import impossible</h2><p>Ce fichier n'est pas une sauvegarde Au courant. Choisis un fichier créé avec « Exporter ».</p>`, `<h2>Import failed</h2><p>This file is not an Au courant backup. Choose a file created with “Export”.</p>`), b => b(TR("Fermer", "Close")));
-      dialogue(TR(`<h2>Remplacer ta progression ?</h2><p>La sauvegarde contient ${pl(Object.keys(d.faites).length, "leçon apprise", "leçons apprises")}. Elle remplacera ta progression et tes projets actuels.</p>`, `<h2>Replace your progress?</h2><p>The backup contains ${pl(Object.keys(d.faites).length, "learned lesson")}. It will replace your current progress and projects.</p>`), b => { b(TR("Remplacer", "Replace"), () => { S = Object.assign(vide(), d); sauver(); theme(); afficher(); }); b(TR("Annuler", "Cancel"), null, "second"); });
+      dialogue(TR(`<h2>Remplacer ta progression ?</h2><p>La sauvegarde contient ${pl(Object.keys(d.faites).length, "leçon apprise", "leçons apprises")}. Elle remplacera ta progression et tes projets actuels.</p>`, `<h2>Replace your progress?</h2><p>The backup contains ${pl(Object.keys(d.faites).length, "learned lesson")}. It will replace your current progress and projects.</p>`), b => { b(TR("Remplacer", "Replace"), () => { S = nettoyer(d); Object.keys(pauses).forEach(x => delete pauses[x]); sauver(); theme(); afficher(); }); b(TR("Annuler", "Cancel"), null, "second"); });
     };
     $("#raz").onclick = () => dialogue(TR(`<h2>Effacer ta progression ?</h2><p>Leçons apprises, révisions, historique et projets de l'atelier seront supprimés. Exporte une sauvegarde avant si tu hésites.</p>`, `<h2>Erase your progress?</h2><p>Learned lessons, reviews, history and workshop projects will be deleted. Export a backup first if you are unsure.</p>`), b => { b(TR("Annuler", "Cancel"), null, "second"); b(TR("Tout effacer", "Erase everything"), () => { const th = S.theme; S = vide(); S.theme = th; Object.keys(pauses).forEach(x => delete pauses[x]); sauver(); afficher(); }, "danger"); });
   },

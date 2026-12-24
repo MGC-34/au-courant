@@ -1,11 +1,21 @@
 /* Atelier 3D : poser les pièces, simuler, puis reproduire le montage en vrai. */
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const nouvelId = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const idSur = x => typeof x === "string" && /^\w{1,40}$/.test(x);
 function atelierValide(a) {
-  return obj(a) && Array.isArray(a.projets) && a.projets.length > 0 && a.projets.every(p => obj(p) && /^\w+$/.test(p.id) && typeof p.nom === "string" && Array.isArray(p.c) && p.c.every(c => {
-    const P = obj(c) && Object.hasOwn(PIECES, c.t) && PIECES[c.t];
-    return P && /^\w+$/.test(c.id) && Array.isArray(c.p) && c.p.length === P.pins.length && c.p.every(trouLu) && (!P.vals || P.vals.includes(c.v)) && (P.vals || P.def.v === c.v) && (P.def.k === undefined || (Number.isFinite(c.k) && c.k >= 0 && c.k <= 1));
+  return obj(a) && Array.isArray(a.projets) && a.projets.length > 0 && a.projets.length <= 1000 && a.projets.every(p => obj(p) && idSur(p.id) && typeof p.nom === "string" && Array.isArray(p.c) && p.c.length <= 1000 && p.c.every(c => {
+    const P = obj(c) && typeof c.t === "string" && Object.hasOwn(PIECES, c.t) && PIECES[c.t];
+    return P && idSur(c.id) && Array.isArray(c.p) && c.p.length === P.pins.length && c.p.every(h => typeof h === "string" && trouLu(h)) && (!P.vals || P.vals.includes(c.v)) && (P.vals || P.def.v === c.v) && (P.def.k === undefined || (Number.isFinite(c.k) && c.k >= 0 && c.k <= 1));
   }));
+}
+/* Recopie un atelier déjà validé en ne gardant que les champs connus */
+function nettoyerAtelier(a) {
+  const projets = a.projets.map(p => {
+    const r = { id: p.id, nom: p.nom.slice(0, 200), c: p.c.map(c => { const D = PIECES[c.t].def, x = { id: c.id, t: c.t, p: [...c.p] }; if (D.v !== undefined) x.v = c.v; if (D.k !== undefined) x.k = c.k; if (D.on !== undefined) x.on = c.on === true; return x; }) };
+    if (Number.isInteger(p.etape) && p.etape >= 0 && p.etape <= p.c.length) r.etape = p.etape;
+    return r;
+  });
+  return { projets, cur: projets.some(p => p.id === a.cur) ? a.cur : projets[0].id };
 }
 const ORDRE_POSE = ["fil", "res", "diode", "ne555", "bouton", "inter", "npn", "nmos", "ldr", "led", "cond", "pot", "piezo", "moteur", "pile"];
 const NOMBRES = u => v => Math.abs(v) >= 1 ? nb(+v.toFixed(2)) + " " + u : nb(+(v * 1000).toFixed(Math.abs(v) < .01 ? 2 : 1)) + " m" + u;
