@@ -2,13 +2,13 @@
    condensateurs par pas de temps. Aucune dépendance à l'affichage. */
 const VT = 0.02585;
 const COUL_LED = {
-  rouge: { nom: "rouge", v: 2.0, c: 0xff2a1a }, orange: { nom: "orange", v: 2.05, c: 0xff7a12 }, jaune: { nom: "jaune", v: 2.1, c: 0xffc21a },
-  vert: { nom: "verte", v: 2.2, c: 0x2bff4e }, bleu: { nom: "bleue", v: 3.0, c: 0x2b6bff }, blanc: { nom: "blanche", v: 3.0, c: 0xf2f6ff }
+  rouge: { nom: TR("rouge", "red"), v: 2.0, c: 0xff2a1a }, orange: { nom: "orange", v: 2.05, c: 0xff7a12 }, jaune: { nom: TR("jaune", "yellow"), v: 2.1, c: 0xffc21a },
+  vert: { nom: TR("verte", "green"), v: 2.2, c: 0x2bff4e }, bleu: { nom: TR("bleue", "blue"), v: 3.0, c: 0x2b6bff }, blanc: { nom: TR("blanche", "white"), v: 3.0, c: 0xf2f6ff }
 };
 const trouLu = h => { const m = /^([+-][hb]|[a-j])(\d+)$/.exec(h || ""); return m && +m[2] >= 1 && +m[2] <= 30 ? [m[1], +m[2]] : null; };
 /* Trous reliés sous la plaque : même groupe */
 function groupe(h) { const t = trouLu(h); return !t ? null : t[0].length === 2 ? t[0] : t[1] + ("abcde".includes(t[0]) ? "H" : "B"); }
-const nomTrou = h => { const t = trouLu(h); return !t ? "?" : t[0].length === 2 ? `ligne ${t[0][0] === "+" ? "+" : "−"} du ${t[0][1] === "h" ? "haut" : "bas"}, trou ${t[1]}` : h; };
+const nomTrou = h => { const t = trouLu(h); return !t ? "?" : t[0].length === 2 ? TR(`ligne ${t[0][0] === "+" ? "+" : "−"} du ${t[0][1] === "h" ? "haut" : "bas"}, trou ${t[1]}`, `${t[0][1] === "h" ? "top" : "bottom"} ${t[0][0] === "+" ? "+" : "−"} rail, hole ${t[1]}`) : h; };
 
 class Circuit {
   constructor(comps, etats = {}) {
@@ -142,22 +142,22 @@ function diagnostiquer(comps, circ) {
   const m = [], dire = (niv, t, c) => m.push({ niv, t, id: c && c.id });
   if (!comps.length) return m;
   const pile = comps.find(c => c.t === "pile");
-  if (!pile) dire("info", "Il manque une alimentation. Ajoute une pile et relie ses fils aux lignes + et −.");
+  if (!pile) dire("info", TR("Il manque une alimentation. Ajoute une pile et relie ses fils aux lignes + et −.", "There is no power supply. Add a battery and connect its wires to the + and − rails."));
   const C = circ || new Circuit(comps), N = h => C.noeud(h), comptes = {};
   for (const c of comps) for (const h of c.p) comptes[groupe(h)] = (comptes[groupe(h)] || 0) + 1;
   for (const c of comps) {
     const nom = PIECES[c.t].nom, et = C.etats[c.id] || {}, e = C.el.find(e => e.c === c);
-    if (et.hs) { dire("mal", { led: "LED grillée : trop de courant. Ajoute une résistance en série ou augmente sa valeur.", res: "Résistance brûlée : elle dissipe plus que son quart de watt. Prends une valeur plus grande.", npn: "Transistor grillé. Vérifie la résistance de base et le courant demandé (100 mA maximum).", cond: "Condensateur éclaté : monté à l'envers ou tension trop forte.", ne555: "NE555 grillé : alimentation inversée, trop forte, ou sortie en court-circuit.", pot: "Potentiomètre brûlé : trop de courant dans la piste. Ajoute une résistance en série." }[c.t] || `${nom} hors service : limite dépassée.`, c); continue; }
-    if (c.t === "pile") { if (N(c.p[0]) === N(c.p[1])) dire("mal", "Court-circuit : le + et le − de l'alimentation sont reliés directement. En vrai, ça chauffe fort. Retire le fil en trop.", c); else if (circ && e.i > 2) dire("mal", "L'alimentation débite plus de 2 A : il y a presque un court-circuit quelque part.", c); continue; }
-    if (c.t !== "bouton" && c.t !== "ne555" && c.p.length === 2 && groupe(c.p[0]) === groupe(c.p[1])) { dire("mal", `${nom} : ses deux pattes sont dans la même colonne reliée. ${c.t === "fil" ? "Ce fil ne sert à rien." : "Le courant la contourne."}`, c); continue; }
-    if (c.t === "ne555") { if (C.v(N(c.p[7])) - C.v(N(c.p[0])) < 2 && circ) dire("info", "Le NE555 n'est pas alimenté : patte 8 au +, patte 1 au −.", c); else if (comptes[groupe(c.p[3])] === 1) dire("mal", "NE555 : la patte 4 (reset) n'est reliée à rien. Relie-la au +.", c); continue; }
+    if (et.hs) { dire("mal", { led: TR("LED grillée : trop de courant. Ajoute une résistance en série ou augmente sa valeur.", "LED burned out: too much current. Add a resistor in series or increase its value."), res: TR("Résistance brûlée : elle dissipe plus que son quart de watt. Prends une valeur plus grande.", "Resistor burned out: it is dissipating more than its quarter watt. Use a higher value."), npn: TR("Transistor grillé. Vérifie la résistance de base et le courant demandé (100 mA maximum).", "Transistor burned out. Check the base resistor and the current you are asking for (100 mA maximum)."), cond: TR("Condensateur éclaté : monté à l'envers ou tension trop forte.", "Capacitor burst: connected backwards, or voltage too high."), ne555: TR("NE555 grillé : alimentation inversée, trop forte, ou sortie en court-circuit.", "NE555 burned out: supply reversed or too high, or output shorted."), pot: TR("Potentiomètre brûlé : trop de courant dans la piste. Ajoute une résistance en série.", "Potentiometer burned out: too much current through the track. Add a resistor in series.") }[c.t] || TR(`${nom} hors service : limite dépassée.`, `${nom} out of order: limit exceeded.`), c); continue; }
+    if (c.t === "pile") { if (N(c.p[0]) === N(c.p[1])) dire("mal", TR("Court-circuit : le + et le − de l'alimentation sont reliés directement. En vrai, ça chauffe fort. Retire le fil en trop.", "Short circuit: the + and − of the power supply are connected directly. In real life, this gets very hot. Remove the extra wire."), c); else if (circ && e.i > 2) dire("mal", TR("L'alimentation débite plus de 2 A : il y a presque un court-circuit quelque part.", "The power supply is delivering more than 2 A: there is close to a short circuit somewhere."), c); continue; }
+    if (c.t !== "bouton" && c.t !== "ne555" && c.p.length === 2 && groupe(c.p[0]) === groupe(c.p[1])) { dire("mal", TR(`${nom} : ses deux pattes sont dans la même colonne reliée. ${c.t === "fil" ? "Ce fil ne sert à rien." : "Le courant la contourne."}`, `${nom}: both ends are in the same connected column. ${c.t === "fil" ? "This wire does nothing." : "The current bypasses it."}`), c); continue; }
+    if (c.t === "ne555") { if (C.v(N(c.p[7])) - C.v(N(c.p[0])) < 2 && circ && circ.t > 0) dire("info", TR("Le NE555 n'est pas alimenté : patte 8 au +, patte 1 au −.", "The NE555 has no power: pin 8 to +, pin 1 to −."), c); else if (comptes[groupe(c.p[3])] === 1) dire("mal", TR("NE555 : la patte 4 (reset) n'est reliée à rien. Relie-la au +.", "NE555: pin 4 (reset) is not connected to anything. Connect it to +."), c); continue; }
     const seules = c.p.filter(h => comptes[groupe(h)] === 1);
-    if (seules.length && !/bouton|inter|pot/.test(c.t)) { dire("info", `${nom} : la patte en ${nomTrou(seules[0])} n'est reliée à rien.`, c); continue; }
-    if (circ && e && c.t === "led" && e.u < -1) dire("info", "LED à l'envers : la patte longue va du côté +. Utilise « Retourner ».", c);
-    if (circ && e && c.t === "led" && e.i > .022) dire("info", `La LED reçoit ${Math.round(e.i * 1000)} mA. Vise 5 à 20 mA.`, c);
-    if (circ && et.chaleur > .62 && /res|npn|nmos/.test(c.t)) dire("info", `${nom} : très chaud, proche de sa limite.`, c);
-    if (c.t === "moteur" && !comps.some(d => d.t === "diode" && ((N(d.p[1]) === N(c.p[0]) && N(d.p[0]) === N(c.p[1])) || (N(d.p[0]) === N(c.p[0]) && N(d.p[1]) === N(c.p[1]))))) dire("info", "Moteur sans diode de roue libre. Le simulateur ne montre pas la surtension, mais en vrai elle peut détruire le transistor : ajoute une diode en parallèle, anneau côté +.", c);
+    if (seules.length && !/bouton|inter|pot/.test(c.t)) { dire("info", TR(`${nom} : la patte en ${nomTrou(seules[0])} n'est reliée à rien.`, `${nom}: the ${c.t === "fil" ? "end" : "lead"} in ${nomTrou(seules[0])} is not connected to anything.`), c); continue; }
+    if (circ && e && c.t === "led" && e.u < -1) dire("info", TR("LED à l'envers : la patte longue va du côté +. Utilise « Retourner ».", "LED backwards: the long lead goes on the + side. Use “Flip”."), c);
+    if (circ && e && c.t === "led" && e.i > .022) dire("info", TR(`La LED reçoit ${Math.round(e.i * 1000)} mA. Vise 5 à 20 mA.`, `The LED is getting ${Math.round(e.i * 1000)} mA. Aim for 5 to 20 mA.`), c);
+    if (circ && et.chaleur > .62 && /res|npn|nmos/.test(c.t)) dire("info", TR(`${nom} : très chaud, proche de sa limite.`, `${nom}: very hot, close to its limit.`), c);
+    if (c.t === "moteur" && !comps.some(d => d.t === "diode" && ((N(d.p[1]) === N(c.p[0]) && N(d.p[0]) === N(c.p[1])) || (N(d.p[0]) === N(c.p[0]) && N(d.p[1]) === N(c.p[1]))))) dire("info", TR("Moteur sans diode de roue libre. Le simulateur ne montre pas la surtension, mais en vrai elle peut détruire le transistor : ajoute une diode en parallèle, anneau côté +.", "Motor without a flyback diode. The simulator does not show the voltage spike, but in real life it can destroy the transistor: add a diode in parallel, band on the + side."), c);
   }
-  if (circ && circ.converge === false) dire("info", "Le calcul n'est pas stable sur ce montage : les valeurs affichées sont approximatives.");
+  if (circ && circ.converge === false) dire("info", TR("Le calcul n'est pas stable sur ce montage : les valeurs affichées sont approximatives.", "The calculation is not stable for this circuit: the values shown are approximate."));
   return m;
 }

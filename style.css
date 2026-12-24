@@ -33,7 +33,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 24px 20px 80px; outline: 0; }
 .barre nav a:hover { background: var(--creux); }
 .barre nav a[aria-current] { color: var(--encre); background: var(--creux); }
 #pastille { display: inline-block; min-width: 22px; padding: 0 6px; margin-left: 4px; border-radius: 11px; background: var(--rouge-t); color: var(--carte); font-size: .85rem; line-height: 22px; text-align: center; }
-#theme { background: none; border: 1px solid var(--trait); border-radius: 6px; padding: 6px 12px; color: var(--encre2); font-size: .92rem; white-space: nowrap; }
+#theme, #langue { background: none; border: 1px solid var(--trait); border-radius: 6px; padding: 6px 12px; color: var(--encre2); font-size: .92rem; white-space: nowrap; } .barre #langue { margin-right: -18px; color: var(--encre); }
 
 .bouton { background: var(--or); color: var(--sur-or); border: 0; border-radius: 7px; padding: 11px 22px; font-family: var(--titre); font-size: 1.08rem; font-weight: 600; touch-action: manipulation; user-select: none; }
 .bouton:hover { filter: brightness(1.07); }
@@ -183,7 +183,7 @@ dialog { border: 0; border-radius: 14px; padding: 28px; max-width: 460px; backgr
   .fiches { columns: 1; } .duo { grid-template-columns: 1fr; }
 }
 @media (max-width: 680px) {
-  .barre { flex-wrap: wrap; gap: 8px; padding: 8px 12px; } .barre nav { order: 3; flex-basis: 100%; } .barre nav a { flex: 1; text-align: center; padding: 7px 4px; } #theme { margin-left: auto; }
+  .barre { flex-wrap: wrap; gap: 8px; padding: 8px 12px; } .barre nav { order: 3; flex-basis: 100%; } .barre nav a { flex: 1; text-align: center; padding: 7px 4px; } #langue { margin-left: auto; }
   main { padding: 14px 10px 60px; } .carte-pcb { padding: 46px 18px 46px 24px; }
   .chapitre { margin-bottom: 40px; } .chapitre > div { padding-left: 68px; margin-bottom: 20px; }
   .chapitre ol { grid-template-columns: 1fr; gap: 24px; } .chapitre li:nth-child(even) { padding-top: 0; }
@@ -226,3 +226,5 @@ body[data-vue=atelier] { height: 100dvh; display: flex; flex-direction: column; 
   body[data-vue=atelier] { display: block; height: auto; overflow: auto; } .atelier { grid-template: auto auto 56dvh auto / minmax(0, 1fr); height: auto; } .a-haut .vide { display: none; }
   .a-palette { display: flex; overflow-x: auto; border: 0; border-bottom: 1px solid var(--trait); } .a-palette button { flex: 0 0 68px; } .a-panneau { border: 0; } .a-modeles { grid-template-columns: 1fr; } .barre nav a { font-size: .92rem; }
 }
+.a-inst::first-letter { text-transform: uppercase; }
+@media (max-width: 760px) { .barre #langue { margin-right: 0; } #langue, #theme { padding: 6px 8px; font-size: .86rem; } .barre nav { gap: 0; overflow-x: auto; } html[lang=en] .barre nav a { font-size: .86rem; padding: 7px 5px; } html[lang=en] #pastille { min-width: 18px; padding: 0 4px; margin-left: 2px; } }

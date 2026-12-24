@@ -15,16 +15,18 @@
 <header class="barre">
   <a class="marque-app" href="#parcours"><svg viewBox="0 0 44 20" aria-hidden="true"><path d="M0 10H13M31 10H44"/><circle cx="22" cy="10" r="7"/></svg>Au courant</a>
   <nav aria-label="Sections">
-    <a href="#parcours">Parcours</a><a href="#reviser">Réviser <span id="pastille" hidden></span></a><a href="#atelier">Atelier 3D</a><a href="#suivi">Suivi</a><a href="#fiches">Fiches</a>
+    <a href="#parcours" data-en="Lessons">Parcours</a><a href="#reviser"><span data-en="Review">Réviser</span> <span id="pastille" hidden></span></a><a href="#atelier" data-en="3D Workshop">Atelier 3D</a><a href="#suivi" data-en="Progress">Suivi</a><a href="#fiches" data-en="Notes">Fiches</a>
   </nav>
-  <button id="theme" type="button"></button>
+  <button id="langue" type="button"></button><button id="theme" type="button"></button>
 </header>
 <main id="vue" tabindex="-1"></main>
 <div id="seance" hidden></div>
 <dialog id="dlg"></dialog>
+<script src="langue.js"></script>
 <script src="symboles.js"></script>
 <script src="labos.js"></script>
 <script src="lecons.js"></script>
+<script src="lecons.en.js"></script>
 <script src="circuit.js"></script>
 <script src="pieces.js"></script>
 <script src="moteur3d.js"></script>

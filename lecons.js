@@ -10,21 +10,21 @@ const P = (q, p, e) => ({ k: "paires", q, p, e });
 const O = (q, o, e) => ({ k: "ordre", q, o, e });
 const F = (q, o, e) => ({ k: "symb", q, o, e });
 const au = t => t[Math.floor(Math.random() * t.length)];
-const nb = n => n.toLocaleString("fr-FR", { maximumFractionDigits: 3 });
+const nb = n => n.toLocaleString(REGION, { maximumFractionDigits: 3 });
 const ohm = r => r >= 1e6 ? nb(r / 1e6) + " MΩ" : r >= 1e3 ? nb(r / 1e3) + " kΩ" : nb(r) + " Ω";
 
 const BOUCLE_LED = boucle("9 V", [["R", "470 Ω"]], ["LED", "LED"]);
 const SERIE = boucle("9 V", [["R", "R1"], ["R", "R2"]]);
 const PARALLELE = schema(380, 175, ["M60 40H300V150H60Z", "M190 40V150", ["PILE", 60, 95, 90, "9 V"], ["R", 190, 95, 90, "R1"], ["R", 300, 95, 90, "R2"], { pt: 1, x: 190, y: 40 }, { pt: 1, x: 190, y: 150 }]);
 const DIVISEUR = schema(330, 220, ["M60 25H190V195H60Z", "M190 110H270", ["PILE", 60, 110, 90, "Vin"], ["R", 190, 65, 90, "R1"], ["R", 190, 155, 90, "R2"], { pt: 1, x: 190, y: 110 }, { t: "Vout", x: 276, y: 115 }]);
-const TIRAGE = schema(300, 215, ["M110 28V170", "M110 100H200", ["R", 110, 62, 90, "10 kΩ"], ["BP", 110, 140, 270], ["GND", 110, 188], { t: "+5 V", x: 110, y: 20, a: "middle" }, { pt: 1, x: 110, y: 100 }, { t: "vers l'entrée", x: 206, y: 105 }]);
-const COMMANDE_NPN = schema(330, 270, ["M190 30V152", "M60 180H150", "M190 208V230", ["LED", 190, 62, 90, "LED"], ["R", 190, 120, 90, "330 Ω"], ["NPN", 180, 180], ["R", 105, 180, 0, "Rb"], ["GND", 190, 238], { t: "+9 V", x: 190, y: 22, a: "middle" }, { t: "commande", x: 60, y: 160, a: "middle" }]);
-const ROUE_LIBRE = schema(330, 270, ["M130 30V162", "M130 218V230", "M130 45H230V135H130", ["MOT", 130, 90, 90], ["D", 230, 90, 270, "diode"], ["NMOS", 118, 190], ["GND", 130, 238], { t: "+12 V", x: 130, y: 22, a: "middle" }, "M40 200H88", { t: "commande", x: 40, y: 190, a: "middle" }, { pt: 1, x: 130, y: 45 }, { pt: 1, x: 130, y: 135 }]);
-const PASSE_BAS = schema(330, 180, ["M40 45H270", "M190 45V130", ["R", 110, 45, 0, "R"], ["C", 190, 95, 90, "C"], ["GND", 190, 145], { pt: 1, x: 190, y: 45 }, { t: "entrée", x: 34, y: 30 }, { t: "sortie", x: 250, y: 30 }]);
-const PASSE_HAUT = schema(330, 180, ["M40 45H270", "M190 45V130", ["C", 110, 45, 0, "C"], ["R", 190, 95, 90, "R"], ["GND", 190, 145], { pt: 1, x: 190, y: 45 }, { t: "entrée", x: 34, y: 30 }, { t: "sortie", x: 250, y: 30 }]);
-const NON_INV = schema(380, 240, ["M50 60H140", "M140 80H110V150", "M110 150H230V70", "M200 70H320", "M110 150V215", ["AOPI", 170, 70], ["R", 170, 150, 0, "R2"], ["R", 110, 185, 90, "R1"], ["GND", 110, 225], { pt: 1, x: 110, y: 150 }, { pt: 1, x: 230, y: 70 }, { t: "entrée", x: 44, y: 50 }, { t: "sortie", x: 290, y: 60 }]);
+const TIRAGE = schema(300, 215, ["M110 28V170", "M110 100H200", ["R", 110, 62, 90, "10 kΩ"], ["BP", 110, 140, 270], ["GND", 110, 188], { t: "+5 V", x: 110, y: 20, a: "middle" }, { pt: 1, x: 110, y: 100 }, { t: TR("vers l'entrée", "to the input"), x: 206, y: 105 }]);
+const COMMANDE_NPN = schema(330, 270, ["M190 30V152", "M60 180H150", "M190 208V230", ["LED", 190, 62, 90, "LED"], ["R", 190, 120, 90, "330 Ω"], ["NPN", 180, 180], ["R", 105, 180, 0, "Rb"], ["GND", 190, 238], { t: "+9 V", x: 190, y: 22, a: "middle" }, { t: TR("commande", "control"), x: 60, y: 160, a: "middle" }]);
+const ROUE_LIBRE = schema(330, 270, ["M130 30V162", "M130 218V230", "M130 45H230V135H130", ["MOT", 130, 90, 90], ["D", 230, 90, 270, "diode"], ["NMOS", 118, 190], ["GND", 130, 238], { t: "+12 V", x: 130, y: 22, a: "middle" }, "M40 200H88", { t: TR("commande", "control"), x: 40, y: 190, a: "middle" }, { pt: 1, x: 130, y: 45 }, { pt: 1, x: 130, y: 135 }]);
+const PASSE_BAS = schema(330, 180, ["M40 45H270", "M190 45V130", ["R", 110, 45, 0, "R"], ["C", 190, 95, 90, "C"], ["GND", 190, 145], { pt: 1, x: 190, y: 45 }, { t: TR("entrée", "input"), x: 34, y: 30 }, { t: TR("sortie", "output"), x: 250, y: 30 }]);
+const PASSE_HAUT = schema(330, 180, ["M40 45H270", "M190 45V130", ["C", 110, 45, 0, "C"], ["R", 190, 95, 90, "R"], ["GND", 190, 145], { pt: 1, x: 190, y: 45 }, { t: TR("entrée", "input"), x: 34, y: 30 }, { t: TR("sortie", "output"), x: 250, y: 30 }]);
+const NON_INV = schema(380, 240, ["M50 60H140", "M140 80H110V150", "M110 150H230V70", "M200 70H320", "M110 150V215", ["AOPI", 170, 70], ["R", 170, 150, 0, "R2"], ["R", 110, 185, 90, "R1"], ["GND", 110, 225], { pt: 1, x: 110, y: 150 }, { pt: 1, x: 230, y: 70 }, { t: TR("entrée", "input"), x: 44, y: 50 }, { t: TR("sortie", "output"), x: 290, y: 60 }]);
 
-const CHAPITRES = [
+const CHAPITRES_FR = [
 { t: "Les bases", s: "Courant, tension, résistance et la loi qui les relie.", l: [
   { id: "courant", t: "Le courant", but: "Ce qui circule dans un fil, et pourquoi il faut une boucle.",
     c: [
@@ -416,15 +416,12 @@ void loop() {
 function trous() {
   const c = 2 + Math.floor(Math.random() * 14), h = "abcde", b = "fghij";
   const [m, a, e] = au([
-    () => [[[c, "a"], [c, au(["c", "d", "e"])]], true, "Même colonne, même côté de la rainure : ils sont reliés."],
-    () => [[[c, "f"], [c, au(["h", "i", "j"])]], true, "Même colonne, trous f à j : ils sont reliés."],
-    () => [[[c, "e"], [c, "f"]], false, "La rainure centrale les sépare, même s'ils sont dans la même colonne."],
-    () => { const r = au([...h, ...b]); return [[[c, r], [c + 3, r]], false, "Même rangée, mais colonnes différentes : pas de lien au centre de la plaque."]; },
-    () => { const r = au(["+h", "-b"]); return [[[c, r], [c + 4, r]], true, "Les lignes d'alimentation sont reliées sur toute la longueur."]; },
-    () => [[[c, "+h"], [c, "-h"]], false, "Le + et le − sont deux lignes séparées. Heureusement !"]
+    () => [[[c, "a"], [c, au(["c", "d", "e"])]], true, TR("Même colonne, même côté de la rainure : ils sont reliés.", "Same column, same side of the groove: they are connected.")],
+    () => [[[c, "f"], [c, au(["h", "i", "j"])]], true, TR("Même colonne, trous f à j : ils sont reliés.", "Same column, holes f to j: they are connected.")],
+    () => [[[c, "e"], [c, "f"]], false, TR("La rainure centrale les sépare, même s'ils sont dans la même colonne.", "The central groove separates them, even though they are in the same column.")],
+    () => { const r = au([...h, ...b]); return [[[c, r], [c + 3, r]], false, TR("Même rangée, mais colonnes différentes : pas de lien au centre de la plaque.", "Same row, but different columns: no connection in the center of the board.")]; },
+    () => { const r = au(["+h", "-b"]); return [[[c, r], [c + 4, r]], true, TR("Les lignes d'alimentation sont reliées sur toute la longueur.", "The power rails are connected along their whole length.")]; },
+    () => [[[c, "+h"], [c, "-h"]], false, TR("Le + et le − sont deux lignes séparées. Heureusement !", "The + and − are two separate rails. Luckily!")]
   ])();
-  return { q: "Ces deux trous sont-ils reliés sous la plaque ?", a, e, fig: plaque(m), oui: "Reliés", non: "Séparés" };
+  return { q: TR("Ces deux trous sont-ils reliés sous la plaque ?", "Are these two holes connected under the board?"), a, e, fig: plaque(m), oui: TR("Reliés", "Connected"), non: TR("Séparés", "Separate") };
 }
-
-const LECONS = CHAPITRES.flatMap((c, ci) => c.l.map(l => Object.assign(l, { ch: ci })));
-LECONS.forEach((l, i) => l.n = i + 1);

@@ -3,6 +3,10 @@
 Une appli pour apprendre l'électronique quand on débute, en français : leçons courtes, exercices qui reviennent régulièrement et atelier 3D pour essayer ses montages avant de les refaire en vrai.
 Sans compte, sans publicité et sans limite d'énergie.
 
+En français par défaut, et en anglais avec le bouton **English** en haut de l'écran.
+
+*Learn electronics from scratch: short lessons, spaced review and a 3D workshop to try circuits before building them. Click **English** at the top of the app.*
+
 **Ouvrir l'appli : <https://mgc-34.github.io/au-courant/>**
 
 ## Installer l'appli
@@ -29,5 +33,7 @@ La progression reste sur chaque appareil. Pour la transférer : *Suivi* → *Exp
 Le simulateur calcule des pièces idéales. Reste en basse tension : ne construis rien relié au 230 V.
 
 ## Technique
+
+Les leçons sont dans `lecons.js` (français) et `lecons.en.js` (anglais), dans le même ordre. Les textes de l'interface passent par `TR("français", "English")`.
 
 HTML, CSS et JavaScript, sans serveur. La 3D utilise [Three.js](https://threejs.org) (licence MIT, voir `LICENCE-three.txt`).

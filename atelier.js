@@ -21,18 +21,18 @@ const Atelier = (() => {
     if (!S.atelier) { S.atelier = { projets: [], cur: "" }; copie(MODELES[0].nom, MODELES[0].c()); sauver(); }
     if (!el) construire();
     hote.replaceChildren(el);
-    if (!pret) try { init3d(); } catch (e) { console.error(e); q(".scene").innerHTML = `<p class="alerte" style="margin:20px">L'affichage 3D n'a pas pu démarrer. Mets à jour le pilote de ta carte graphique ou active l'accélération matérielle, puis relance l'appli.</p>`; }
+    if (!pret) try { init3d(); } catch (e) { console.error(e); q(".scene").innerHTML = `<p class="alerte" style="margin:20px">${TR(`L'affichage 3D n'a pas pu démarrer. Mets à jour le pilote de ta carte graphique ou active l'accélération matérielle, puis relance l'appli.`, `The 3D view could not start. Update your graphics driver or turn on hardware acceleration, then restart the app.`)}</p>`; }
     ouvrirProjet(); dernier = performance.now(); requestAnimationFrame(boucle3d);
   }
 
   /* ---------- Interface ---------- */
   function construire() {
     el = document.createElement("div"); el.className = "atelier";
-    el.innerHTML = `<div class="a-haut"><select class="a-projet" aria-label="Projet ouvert"></select><button type="button" class="petit" data-a="gerer">Projet…</button><button type="button" class="petit" data-a="nouveau">Nouveau</button><button type="button" class="petit" data-a="modeles">Modèles</button><span class="vide"></span>
-      <button type="button" class="petit" data-a="annuler" title="Ctrl+Z">Annuler</button><button type="button" class="petit" data-a="refaire" title="Ctrl+Y">Rétablir</button><button type="button" class="petit" data-a="son" aria-pressed="true">Son</button><button type="button" class="bouton" data-a="allumer">Allumer</button></div>
-      <div class="a-palette" role="group" aria-label="Pièces">${Object.entries(PIECES).map(([t, P]) => `<button type="button" data-t="${t}"><span>${P.sym ? sym(P.sym) : t === "fil" ? `<svg class="schema" viewBox="-36 -33 72 66"><path class="trait" d="M-28 14C-20 -22 20 -22 28 14"/></svg>` : t === "ne555" ? `<svg class="schema" viewBox="-36 -33 72 66"><path class="trait" d="M-20 -14H20V14H-20ZM-14 -14V-22M-5 -14V-22M5 -14V-22M14 -14V-22M-14 14V22M-5 14V22M5 14V22M14 14V22"/></svg>` : `<svg class="schema" viewBox="-36 -33 72 66"><g class="trait"><path d="M-6 -8H-14V8H-6L6 18V-18ZM14 -8Q20 0 14 8M20 -14Q30 0 20 14"/></g></svg>`}</span>${P.nom}</button>`).join("")}</div>
-      <div class="scene"><div class="a-consigne" role="status"></div><div class="a-bulle" hidden></div><div class="a-vues"><button type="button" class="petit" data-a="face">Recentrer</button><button type="button" class="petit" data-a="dessus">Vue de dessus</button></div></div>
-      <aside class="a-panneau"><div class="a-onglets" role="group" aria-label="Panneau"><button type="button" data-o="montage">Montage</button><button type="button" data-o="reel">En réel</button></div><div class="a-corps"></div></aside>`;
+    el.innerHTML = `<div class="a-haut"><select class="a-projet" aria-label="${TR(`Projet ouvert`, `Open project`)}"></select><button type="button" class="petit" data-a="gerer">${TR(`Projet…`, `Project…`)}</button><button type="button" class="petit" data-a="nouveau">${TR(`Nouveau</button>`, `New</button>`)}<button type="button" class="petit" data-a="modeles">${TR(`Modèles</button>`, `Examples</button>`)}<span class="vide"></span>
+      <button type="button" class="petit" data-a="annuler" title="Ctrl+Z">${TR(`Annuler</button>`, `Undo</button>`)}<button type="button" class="petit" data-a="refaire" title="Ctrl+Y">${TR(`Rétablir</button>`, `Redo</button>`)}<button type="button" class="petit" data-a="son" aria-pressed="true">${TR(`Son</button>`, `Sound</button>`)}<button type="button" class="bouton" data-a="allumer">${TR(`Allumer</button>`, `Power on</button>`)}</div>
+      <div class="a-palette" role="group" aria-label="${TR("Pièces", "Parts")}">${Object.entries(PIECES).map(([t, P]) => `<button type="button" data-t="${t}"><span>${P.sym ? sym(P.sym) : t === "fil" ? `<svg class="schema" viewBox="-36 -33 72 66"><path class="trait" d="M-28 14C-20 -22 20 -22 28 14"/></svg>` : t === "ne555" ? `<svg class="schema" viewBox="-36 -33 72 66"><path class="trait" d="M-20 -14H20V14H-20ZM-14 -14V-22M-5 -14V-22M5 -14V-22M14 -14V-22M-14 14V22M-5 14V22M5 14V22M14 14V22"/></svg>` : `<svg class="schema" viewBox="-36 -33 72 66"><g class="trait"><path d="M-6 -8H-14V8H-6L6 18V-18ZM14 -8Q20 0 14 8M20 -14Q30 0 20 14"/></g></svg>`}</span>${P.nom}</button>`).join("")}</div>
+      <div class="scene"><div class="a-consigne" role="status"></div><div class="a-bulle" hidden></div><div class="a-vues"><button type="button" class="petit" data-a="face">${TR(`Recentrer`, `Recenter`)}</button><button type="button" class="petit" data-a="dessus">${TR(`Vue de dessus`, `Top view`)}</button></div></div>
+      <aside class="a-panneau"><div class="a-onglets" role="group" aria-label="${TR("Panneau", "Panel")}"><button type="button" data-o="montage">${TR(`Montage</button>`, `Circuit</button>`)}<button type="button" data-o="reel">${TR(`En réel</button>`, `Build it</button>`)}</div><div class="a-corps"></div></aside>`;
     el.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.a) actions[b.dataset.a](); if (b.dataset.t) prendre(b.dataset.t); if (b.dataset.o) { onglet = b.dataset.o; etapeR = onglet === "reel" ? (prj().etape ?? -1) : -1; if (onglet === "reel") { eteindre(); outil = null; sel = null; } tout(); }
@@ -45,18 +45,18 @@ const Atelier = (() => {
     allumer() { circ ? eteindre() : allumer(); tout(); },
     annuler() { if (annuler.length) { refaire.push(JSON.stringify(C())); prj().c = JSON.parse(annuler.pop()); change(false); } },
     refaire() { if (refaire.length) { annuler.push(JSON.stringify(C())); prj().c = JSON.parse(refaire.pop()); change(false); } },
-    son() { son = !son; q('[data-a="son"]').setAttribute("aria-pressed", son); q('[data-a="son"]').textContent = son ? "Son" : "Son coupé"; },
-    nouveau() { copie("Projet " + (S.atelier.projets.length + 1), [{ ...PIECES.pile.def, id: "x", t: "pile", p: ["+h1", "-h1"] }]); sauver(); ouvrirProjet(); },
+    son() { son = !son; q('[data-a="son"]').setAttribute("aria-pressed", son); q('[data-a="son"]').textContent = son ? TR("Son", "Sound") : TR("Son coupé", "Sound off"); },
+    nouveau() { copie(TR("Projet ", "Project ") + (S.atelier.projets.length + 1), [{ ...PIECES.pile.def, id: "x", t: "pile", p: ["+h1", "-h1"] }]); sauver(); ouvrirProjet(); },
     face() { libre = false; cadrer(false); }, dessus() { cadrer(true); libre = true; },
     gerer() {
-      const p = prj(); dialogue(`<h2>Projet</h2><label class="champ">Nom<input type="text" id="pnom" maxlength="60" value="${esc(p.nom)}"></label>`, b => {
-        b("Enregistrer", () => { p.nom = $("#pnom").value.trim() || p.nom; sauver(); entete(); });
-        b("Dupliquer", () => { copie(p.nom + " (copie)", p.c); sauver(); ouvrirProjet(); }, "second");
-        b("Supprimer", () => dialogue(`<h2>Supprimer « ${esc(p.nom)} » ?</h2><p>Le montage sera perdu définitivement.</p>`, b => { b("Annuler", null, "second"); b("Supprimer", () => { S.atelier.projets = S.atelier.projets.filter(x => x !== p); if (!S.atelier.projets.length) copie(MODELES[0].nom, MODELES[0].c()); S.atelier.cur = S.atelier.projets.at(-1).id; sauver(); ouvrirProjet(); }, "danger"); }), "danger");
+      const p = prj(); dialogue(`${TR(`<h2>Projet</h2>`, `<h2>Project</h2>`)}<label class="champ">${TR(`Nom<input type="text" id="pnom"`, `Name<input type="text" id="pnom"`)} maxlength="60" value="${esc(p.nom)}"></label>`, b => {
+        b(TR("Enregistrer", "Save"), () => { p.nom = $("#pnom").value.trim() || p.nom; sauver(); entete(); });
+        b(TR("Dupliquer", "Duplicate"), () => { copie(p.nom + TR(" (copie)", " (copy)"), p.c); sauver(); ouvrirProjet(); }, "second");
+        b(TR("Supprimer", "Delete"), () => dialogue(`<h2>${TR(`Supprimer « ${esc(p.nom)} » ?</h2><p>Le montage sera perdu définitivement.`, `Delete “${esc(p.nom)}”?</h2><p>The circuit will be lost for good.`)}</p>`, b => { b(TR("Annuler", "Cancel"), null, "second"); b(TR("Supprimer", "Delete"), () => { S.atelier.projets = S.atelier.projets.filter(x => x !== p); if (!S.atelier.projets.length) copie(MODELES[0].nom, MODELES[0].c()); S.atelier.cur = S.atelier.projets.at(-1).id; sauver(); ouvrirProjet(); }, "danger"); }), "danger");
       });
     },
     modeles() {
-      dialogue(`<h2>Projets modèles</h2><p class="discret">Chaque modèle s'ouvre en copie : modifie-le librement.</p><div class="a-modeles">${MODELES.map((m, i) => { const l = LECONS.find(l => l.id === m.lecon); return `<button type="button" class="option" data-m="${i}"><span><b>${m.nom}</b><br>${m.but}<br><small class="discret">Leçon ${l.n} : ${l.t}${S.faites[l.id] ? ", apprise" : ""}</small></span></button>`; }).join("")}</div>`, b => b("Fermer", null, "second"));
+      dialogue(`<h2>${TR(`Projets modèles`, `Example projects`)}</h2><p class="discret">${TR(`Chaque modèle s'ouvre en copie : modifie-le librement.`, `Each example opens as a copy: change it as you like.`)}</p><div class="a-modeles">${MODELES.map((m, i) => { const l = LECONS.find(l => l.id === m.lecon); return `<button type="button" class="option" data-m="${i}"><span><b>${m.nom}</b><br>${m.but}<br><small class="discret">${TR(`Leçon ${l.n} : ${l.t}${S.faites[l.id] ? ", apprise" : ""}`, `Lesson ${l.n}: ${l.t}${S.faites[l.id] ? ", learned" : ""}`)}</small></span></button>`; }).join("")}</div>`, b => b(TR("Fermer", "Close"), null, "second"));
       $$("[data-m]", $("#dlg")).forEach(b => b.onclick = () => { $("#dlg").close(); const m = MODELES[b.dataset.m]; copie(m.nom, m.c()); sauver(); ouvrirProjet(); });
     }
   };
@@ -66,13 +66,13 @@ const Atelier = (() => {
   function tout() { entete(); panneau(); synchro(); consigne(); }
   function entete() {
     q(".a-projet").innerHTML = S.atelier.projets.map(p => `<option value="${p.id}" ${p === prj() ? "selected" : ""}>${esc(p.nom)}</option>`).join("");
-    const a = q('[data-a="allumer"]'); a.textContent = circ ? "Éteindre" : "Allumer"; a.classList.toggle("marche", !!circ);
+    const a = q('[data-a="allumer"]'); a.textContent = circ ? TR("Éteindre", "Power off") : TR("Allumer", "Power on"); a.classList.toggle("marche", !!circ);
     q('[data-a="annuler"]').disabled = !annuler.length; q('[data-a="refaire"]').disabled = !refaire.length;
     $$("[data-o]", el).forEach(b => b.setAttribute("aria-pressed", b.dataset.o === onglet)); $$("[data-t]", el).forEach(b => b.setAttribute("aria-pressed", !!outil && outil.t === b.dataset.t));
   }
   function consigne(t) {
     const P = outil && PIECES[outil.t], z = q(".a-consigne");
-    z.textContent = t || (outil ? P.forme ? P.aide || `${P.nom} : clique le trou de gauche, les autres pattes suivent.` : `${P.nom}, ${P.pins[outil.trous.length]} : clique un trou.` : circ ? "En marche. Survole un trou pour lire sa tension, appuie sur les boutons." : onglet === "reel" ? "" : C().length > 1 ? "" : "Choisis une pièce, puis clique dans les trous de la plaque.");
+    z.textContent = t || (outil ? P.forme ? P.aide || TR(`${P.nom} : clique le trou de gauche, les autres pattes suivent.`, `${P.nom}: click the leftmost hole, the other leads follow.`) : TR(`${P.nom}, ${P.pins[outil.trous.length]} : clique un trou.`, `${P.nom}, ${P.pins[outil.trous.length]}: click a hole.`) : circ ? TR("En marche. Survole un trou pour lire sa tension, appuie sur les boutons.", "Power is on. Hover over a hole to read its voltage, press the buttons.") : onglet === "reel" ? "" : C().length > 1 ? "" : TR("Choisis une pièce, puis clique dans les trous de la plaque.", "Choose a part, then click the holes on the board."));
     z.hidden = !z.textContent; z.classList.toggle("erreur", !!t);
   }
   const occupe = (h, sauf) => C().find(c => c.id !== sauf && c.p.includes(h));
@@ -80,60 +80,60 @@ const Atelier = (() => {
   function panneau() {
     const z = q(".a-corps"); if (onglet === "reel") return panneauReel(z);
     const c = sel && piece(sel), P = c && PIECES[c.t];
-    z.innerHTML = `${c ? `<section class="a-piece"><h2>${esc(libelle(c))}</h2>${P.vals ? `<label class="champ">${c.t === "fil" || c.t === "led" ? "Couleur" : "Valeur"}<select data-v>${P.vals.map((v, i) => `<option value="${i}" ${v === c.v ? "selected" : ""}>${P.fmt(v)}</option>`).join("")}</select></label>` : ""}${c.t === "res" ? resistance(bandesDe(c.v)) : ""}<div class="a-k"></div><div class="mesure" ${circ ? "" : "hidden"}></div>
+    z.innerHTML = `${c ? `<section class="a-piece"><h2>${esc(libelle(c))}</h2>${P.vals ? `<label class="champ">${c.t === "fil" || c.t === "led" ? TR("Couleur", "Color") : TR("Valeur", "Value")}<select data-v>${P.vals.map((v, i) => `<option value="${i}" ${v === c.v ? "selected" : ""}>${P.fmt(v)}</option>`).join("")}</select></label>` : ""}${c.t === "res" ? resistance(bandesDe(c.v)) : ""}<div class="a-k"></div><div class="mesure" ${circ ? "" : "hidden"}></div>
       <div class="a-trous">${P.pins.map((n, i) => `<label class="champ">${n}<input type="text" data-i="${i}" value="${c.p[i]}" size="5" autocomplete="off" ${P.forme && i ? "disabled" : ""}></label>`).join("")}</div>${P.note ? `<p class="discret">${P.note}</p>` : ""}
-      <div class="actions">${P.forme ? "" : `<button type="button" class="petit" data-r>Retourner</button>`}<button type="button" class="petit danger" data-x>Supprimer</button></div></section>` : ""}
-      <section><h2>Conseils</h2><ul class="a-conseils"></ul></section>
-      <section><h2>Pièces du montage</h2><ul class="a-liste">${C().map(x => `<li><button type="button" data-sel="${x.id}" ${x.id === sel ? 'aria-current="true"' : ""}>${esc(libelle(x))}<small>${x.p[0]} … ${x.p.at(-1)}</small></button></li>`).join("")}</ul></section>`;
+      <div class="actions">${P.forme ? "" : `<button type="button" class="petit" data-r>${TR(`Retourner</button>`, `Flip</button>`)}`}<button type="button" class="petit danger" data-x>${TR(`Supprimer</button>`, `Delete</button>`)}</div></section>` : ""}
+      <section>${TR(`<h2>Conseils</h2>`, `<h2>Tips</h2>`)}<ul class="a-conseils"></ul></section>
+      <section><h2>${TR(`Pièces du montage`, `Parts in this circuit`)}</h2><ul class="a-liste">${C().map(x => `<li><button type="button" data-sel="${x.id}" ${x.id === sel ? 'aria-current="true"' : ""}>${esc(libelle(x))}<small>${x.p[0]} … ${x.p.at(-1)}</small></button></li>`).join("")}</ul></section>`;
     conseils();
     if (!c) return;
     if (P.vals) $("[data-v]", z).onchange = e => { memoriser(); c.v = P.vals[e.target.value]; delete etats[c.id]; change(); };
-    if (P.def.k !== undefined) { let noté = false; curseur($(".a-k", z), c.t === "ldr" ? "Lumière" : "Position", 0, 100, 1, Math.round(c.k * 100), v => v + " %", v => { if (!noté) { memoriser(); noté = true; entete(); } c.k = v / 100; sauver(); synchro(); }); }
-    if (c.t === "inter") { const b = document.createElement("button"); b.type = "button"; b.className = "petit"; b.textContent = "Basculer"; b.onclick = () => { c.on = !c.on; sauver(); synchro(); }; $(".a-k", z).append(b); }
-    if (c.t === "bouton") { const b = document.createElement("button"); b.type = "button"; b.className = "petit"; b.textContent = c.on ? "Relâcher" : "Garder appuyé"; b.onclick = () => { c.on = !c.on; b.textContent = c.on ? "Relâcher" : "Garder appuyé"; synchro(); }; $(".a-k", z).append(b); }
+    if (P.def.k !== undefined) { let noté = false; curseur($(".a-k", z), c.t === "ldr" ? TR("Lumière", "Light") : TR("Position", "Position"), 0, 100, 1, Math.round(c.k * 100), v => v + PC, v => { if (!noté) { memoriser(); noté = true; entete(); } c.k = v / 100; sauver(); synchro(); }); }
+    if (c.t === "inter") { const b = document.createElement("button"); b.type = "button"; b.className = "petit"; b.textContent = TR("Basculer", "Toggle"); b.onclick = () => { c.on = !c.on; sauver(); synchro(); }; $(".a-k", z).append(b); }
+    if (c.t === "bouton") { const b = document.createElement("button"); b.type = "button"; b.className = "petit"; b.textContent = c.on ? TR("Relâcher", "Release") : TR("Garder appuyé", "Keep pressed"); b.onclick = () => { c.on = !c.on; b.textContent = c.on ? TR("Relâcher", "Release") : TR("Garder appuyé", "Keep pressed"); synchro(); }; $(".a-k", z).append(b); }
     $$("[data-i]", z).forEach(i => i.onchange = () => { const h = i.value.trim().toLowerCase().replace("−", "-"); if (!bouger(c, +i.dataset.i, h)) i.value = c.p[i.dataset.i]; });
     const r = $("[data-r]", z); if (r) r.onclick = retourner; $("[data-x]", z).onclick = supprimer;
   }
   function conseils() {
-    const u = $(".a-conseils", el); if (!u) return; const d = diagnostiquer(C(), circ), h = d.map(m => `<li class="${m.niv}">${m.id ? `<button type="button" data-sel="${m.id}">${m.t}</button>` : m.t}</li>`).join("") || `<li class="ok">${circ ? "Tout va bien : aucune pièce ne souffre." : C().length ? "Rien à signaler. Allume pour vérifier." : "Le montage est vide."}</li>`;
+    const u = $(".a-conseils", el); if (!u) return; const d = diagnostiquer(C(), circ), h = d.map(m => `<li class="${m.niv}">${m.id ? `<button type="button" data-sel="${m.id}">${m.t}</button>` : m.t}</li>`).join("") || `<li class="ok">${circ ? TR("Tout va bien : aucune pièce ne souffre.", "All good: no part is under strain.") : C().length ? TR("Rien à signaler. Allume pour vérifier.", "Nothing to report. Power on to check.") : TR("Le montage est vide.", "The circuit is empty.")}</li>`;
     if (u.innerHTML !== h && u.dataset.h !== h) { u.innerHTML = h; u.dataset.h = h; }
   }
   function mesures() {
     const m = $(".mesure", el); if (!m || !circ || !sel) return; const e = circ.el.find(e => e.c.id === sel);
     m.hidden = !e; if (!e) return; const hs = e.s.hs;
-    m.innerHTML = hs ? `<b>Hors service</b> Éteins puis rallume pour la remplacer.` : `<span><b>${volt(e.u)}</b> tension</span><span><b>${ampere(e.im ?? e.i)}</b> courant</span>${/res|led|pot|npn|nmos|moteur/.test(e.c.t) ? `<span><b>${watt(Math.abs(e.p))}</b> puissance</span>` : ""}${e.c.t === "piezo" && frq[e.c.id]?.f ? `<span><b>${nb(Math.round(frq[e.c.id].f))} Hz</b> note</span>` : ""}`;
+    m.innerHTML = hs ? `<b>${TR(`Hors service</b> Éteins puis rallume pour la remplacer.`, `Out of order</b> Power off and on again to replace it.`)}` : `<span><b>${volt(e.u)}${TR(`</b> tension</span>`, `</b> voltage</span>`)}<span><b>${ampere(e.im ?? e.i)}${TR(`</b> courant</span>`, `</b> current</span>`)}${/res|led|pot|npn|nmos|moteur/.test(e.c.t) ? `<span><b>${watt(Math.abs(e.p))}${TR(`</b> puissance</span>`, `</b> power</span>`)}` : ""}${e.c.t === "piezo" && frq[e.c.id]?.f ? `<span><b>${nb(Math.round(frq[e.c.id].f))} Hz</b> note</span>` : ""}`;
   }
 
   /* ---------- Guide pour le vrai montage ---------- */
   const etapes = () => [...C()].sort((a, b) => ORDRE_POSE.indexOf(a.t) - ORDRE_POSE.indexOf(b.t));
   function instruction(c) {
     const [a, b] = c.p.map(nomTrou), P = PIECES[c.t];
-    if (c.t === "fil") return `Relie <b>${a}</b> à <b>${b}</b>.`;
-    if (c.t === "res") return `Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. Bandes : ${bandesDe(c.v).map(i => COULEURS[i][0]).join(", ")}. Le sens n'a pas d'importance.`;
-    if (c.t === "led") return `Patte longue en <b>${a}</b>, patte courte en <b>${b}</b>.`;
-    if (c.t === "diode") return `Côté sans anneau en <b>${a}</b>, côté <b>anneau</b> en <b>${b}</b>.`;
-    if (c.t === "cond") return c.v >= 1e-6 ? `Patte longue (+) en <b>${a}</b>, côté bande (−) en <b>${b}</b>. Choisis un modèle 25 V. À l'envers, il peut éclater.` : `Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. Pas de sens.`;
-    if (c.t === "ldr" || c.t === "piezo") return `Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. ${c.t === "piezo" ? "Prends un modèle passif, sans oscillateur intégré." : "Pas de sens."}`;
-    if (c.t === "pile") return `Vérifie tout le montage, puis branche le fil rouge en <b>${a}</b> et le fil noir en <b>${b}</b>.${c.v === 5 ? " Utilise un module d'alimentation USB pour plaque d'essai." : ""}`;
-    if (c.t === "moteur") return `Fil rouge en <b>${a}</b>, fil noir en <b>${b}</b>.`;
-    if (c.t === "ne555") return `Encoche à gauche, à cheval sur la rainure : patte 1 en <b>${c.p[0]}</b>, patte 8 en <b>${c.p[7]}</b>.`;
-    if (c.t === "bouton") return `À cheval sur la rainure, coins en <b>${c.p.join(", ")}</b>. Vérifie au testeur de continuité quelles pattes sont reliées au repos.`;
-    return P.pins.map((n, i) => `${n} en <b>${c.p[i]}</b>`).join(", ") + "." + (P.note ? ` ${P.note} Contrôle le brochage sur la fiche de ton modèle.` : "");
+    if (c.t === "fil") return TR(`Relie <b>${a}</b> à <b>${b}</b>.`, `Connect <b>${a}</b> to <b>${b}</b>.`);
+    if (c.t === "res") return TR(`Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. Bandes : ${bandesDe(c.v).map(i => COULEURS[i][0]).join(", ")}. Le sens n'a pas d'importance.`, `One lead in <b>${a}</b>, the other in <b>${b}</b>. Bands: ${bandesDe(c.v).map(i => COULEURS[i][0]).join(", ")}. Either way around is fine.`);
+    if (c.t === "led") return TR(`Patte longue en <b>${a}</b>, patte courte en <b>${b}</b>.`, `Long lead in <b>${a}</b>, short lead in <b>${b}</b>.`);
+    if (c.t === "diode") return TR(`Côté sans anneau en <b>${a}</b>, côté <b>anneau</b> en <b>${b}</b>.`, `End without the band in <b>${a}</b>, <b>band</b> end in <b>${b}</b>.`);
+    if (c.t === "cond") return c.v >= 1e-6 ? TR(`Patte longue (+) en <b>${a}</b>, côté bande (−) en <b>${b}</b>. Choisis un modèle 25 V. À l'envers, il peut éclater.`, `Long lead (+) in <b>${a}</b>, stripe side (−) in <b>${b}</b>. Choose one rated 25 V. Backwards, it can burst.`) : TR(`Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. Pas de sens.`, `One lead in <b>${a}</b>, the other in <b>${b}</b>. Either way around is fine.`);
+    if (c.t === "ldr" || c.t === "piezo") return `${TR(`Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. ${c.t === "piezo" ? "Prends un modèle passif, sans oscillateur intégré." : "Pas de sens."}`, `One lead in <b>${a}</b>, the other in <b>${b}</b>. ${c.t === "piezo" ? "Use a passive one, with no built-in oscillator." : "Either way around is fine."}`)}`;
+    if (c.t === "pile") return `${TR(`Vérifie tout le montage, puis branche le fil rouge en <b>${a}</b> et le fil noir en <b>${b}</b>.${c.v === 5 ? " Utilise un module d'alimentation USB pour plaque d'essai." : ""}`, `Check the whole circuit, then connect the red wire to <b>${a}</b> and the black wire to <b>${b}</b>.${c.v === 5 ? " Use a USB breadboard power module." : ""}`)}`;
+    if (c.t === "moteur") return TR(`Fil rouge en <b>${a}</b>, fil noir en <b>${b}</b>.`, `Red wire in <b>${a}</b>, black wire in <b>${b}</b>.`);
+    if (c.t === "ne555") return TR(`Encoche à gauche, à cheval sur la rainure : patte 1 en <b>${c.p[0]}</b>, patte 8 en <b>${c.p[7]}</b>.`, `Notch on the left, across the groove: pin 1 in <b>${c.p[0]}</b>, pin 8 in <b>${c.p[7]}</b>.`);
+    if (c.t === "bouton") return TR(`À cheval sur la rainure, coins en <b>${c.p.join(", ")}</b>. Vérifie au testeur de continuité quelles pattes sont reliées au repos.`, `Across the groove, corners in <b>${c.p.join(", ")}</b>. Use a continuity tester to check which leads are connected at rest.`);
+    return P.pins.map((n, i) => TR(`${n} en <b>${c.p[i]}</b>`, `${n} in <b>${c.p[i]}</b>`)).join(", ") + "." + (P.note ? TR(` ${P.note} Contrôle le brochage sur la fiche de ton modèle.`, ` ${P.note} Check the pinout in the datasheet for your part.`) : "");
   }
-  function courses() { const n = {}; for (const c of C()) { const k = c.t === "fil" ? "Fils de liaison mâle-mâle" : c.t === "res" ? `${libelle(c)}, 1/4 W (${bandesDe(c.v).map(i => COULEURS[i][0]).join(", ")})` : c.t === "led" ? libelle(c) + ", 5 mm" : c.t === "cond" ? libelle(c) + (c.v >= 1e-6 ? ", chimique 25 V" : ", céramique") : c.t === "pile" && c.v === 9 ? "Pile 9 V avec son connecteur à fils" : libelle(c); n[k] = (n[k] || 0) + 1; } return [["Plaque d'essai 400 points", 1], ...Object.entries(n)]; }
+  function courses() { const n = {}; for (const c of C()) { const k = c.t === "fil" ? TR("Fils de liaison mâle-mâle", "Male-to-male jumper wires") : c.t === "res" ? `${libelle(c)}, 1/4 W (${bandesDe(c.v).map(i => COULEURS[i][0]).join(", ")})` : c.t === "led" ? libelle(c) + ", 5 mm" : c.t === "cond" ? libelle(c) + (c.v >= 1e-6 ? TR(", chimique 25 V", ", electrolytic, 25 V") : TR(", céramique", ", ceramic")) : c.t === "pile" && c.v === 9 ? TR("Pile 9 V avec son connecteur à fils", "9 V battery with its wired snap connector") : libelle(c); n[k] = (n[k] || 0) + 1; } return [[TR("Plaque d'essai 400 points", "400-point breadboard"), 1], ...Object.entries(n)]; }
   function panneauReel(z) {
     const L = etapes(), n = etapeR; if (n > L.length) etapeR = L.length;
     const graves = diagnostiquer(C(), null).filter(m => m.niv === "mal");
-    if (!L.length) { z.innerHTML = `<section><h2>Rien à construire</h2><p>Pose d'abord des pièces dans l'onglet Montage.</p></section>`; return; }
+    if (!L.length) { z.innerHTML = `<section><h2>${TR(`Rien à construire</h2><p>Pose d'abord des pièces dans l'onglet Montage.`, `Nothing to build</h2><p>First place some parts in the Circuit tab.`)}</p></section>`; return; }
     if (n < 0) {
-      z.innerHTML = `<section>${graves.length ? `<div class="alerte"><b>Corrige avant de construire :</b><ul>${graves.map(g => `<li>${g.t}</li>`).join("")}</ul></div>` : ""}<h2>Il te faut</h2><ul class="a-courses">${courses().map(([t, k]) => `<li><b>${k}</b> ${esc(t)}</li>`).join("")}</ul><button type="button" class="petit" id="copier">Copier la liste</button></section><section><h2>Montage guidé</h2><p>${pl(L.length, "étape")}. Les pièces apparaissent une par une sur la plaque, l'alimentation en dernier.</p><button type="button" class="bouton" id="deb" ${graves.length ? "disabled" : ""}>Commencer le montage</button></section><section><p class="discret">Le simulateur calcule des pièces idéales. En vrai, les valeurs varient de quelques pour cent.</p></section>`;
+      z.innerHTML = `<section>${graves.length ? `<div class="alerte"><b>${TR(`Corrige avant de construire :`, `Fix this before you build:`)}</b><ul>${graves.map(g => `<li>${g.t}</li>`).join("")}</ul></div>` : ""}<h2>${TR(`Il te faut`, `What you need`)}</h2><ul class="a-courses">${courses().map(([t, k]) => `<li><b>${k}</b> ${esc(t)}</li>`).join("")}</ul><button type="button" class="petit" id="copier">${TR(`Copier la liste`, `Copy the list`)}</button></section><section><h2>${TR(`Montage guidé`, `Guided build`)}</h2><p>${TR(`${pl(L.length, "étape")}. Les pièces apparaissent une par une sur la plaque, l'alimentation en dernier.`, `${pl(L.length, "step")}. Parts appear on the board one at a time, with the power supply last.`)}</p><button type="button" class="bouton" id="deb" ${graves.length ? "disabled" : ""}>${TR(`Commencer le montage`, `Start building`)}</button></section><section><p class="discret">${TR(`Le simulateur calcule des pièces idéales. En vrai, les valeurs varient de quelques pour cent.`, `The simulator uses ideal parts. In real life, values vary by a few percent.`)}</p></section>`;
       $("#deb", z).onclick = () => aller(0);
-      $("#copier", z).onclick = async e => { const t = courses().map(([t, k]) => `${k} × ${t}`).join("\n"); let ok = true; try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); ok = document.execCommand("copy"); a.remove(); } e.target.textContent = ok ? "Liste copiée" : "Copie impossible"; };
+      $("#copier", z).onclick = async e => { const t = courses().map(([t, k]) => `${k} × ${t}`).join("\n"); let ok = true; try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); ok = document.execCommand("copy"); a.remove(); } e.target.textContent = ok ? TR("Liste copiée", "List copied") : TR("Copie impossible", "Could not copy"); };
     } else if (n < L.length) {
-      const c = L[n]; z.innerHTML = `<section><p class="discret">Étape ${n + 1} sur ${L.length}</p><span class="jauge" style="width:100%"><i style="width:${n / L.length * 100}%"></i></span><h2 class="a-titre">${esc(libelle(c))}</h2>${c.t === "res" ? resistance(bandesDe(c.v)) : ""}<p class="a-inst">${instruction(c)}</p><div class="actions"><button type="button" class="bouton" id="suiv">C'est posé</button><button type="button" class="petit" id="prec">${n ? "Étape précédente" : "Retour à la liste"}</button></div></section>`;
+      const c = L[n]; z.innerHTML = `<section><p class="discret">${TR(`Étape ${n + 1} sur ${L.length}`, `Step ${n + 1} of ${L.length}`)}</p><span class="jauge" style="width:100%"><i style="width:${n / L.length * 100}%"></i></span><h2 class="a-titre">${esc(libelle(c))}</h2>${c.t === "res" ? resistance(bandesDe(c.v)) : ""}<p class="a-inst">${instruction(c)}</p><div class="actions"><button type="button" class="bouton" id="suiv">${TR(`C'est posé`, `It's in place`)}</button><button type="button" class="petit" id="prec">${n ? TR("Étape précédente", "Previous step") : TR("Retour à la liste", "Back to the list")}</button></div></section>`;
       $("#suiv", z).onclick = () => aller(n + 1); $("#prec", z).onclick = () => aller(n - 1);
     } else {
-      z.innerHTML = `<section><h2>Montage terminé</h2><p>Au premier allumage :</p><ul><li>Touche les pièces du bout du doigt : si l'une devient brûlante, débranche.</li><li>Rien ne s'allume ? Vérifie d'abord le sens des LED et les lignes + et −.</li><li>Compare tes mesures au multimètre avec celles du simulateur.</li></ul><div class="actions"><button type="button" class="petit" id="prec">Étape précédente</button><button type="button" class="petit" id="recom">Recommencer</button></div></section>`;
+      z.innerHTML = `<section><h2>${TR(`Montage terminé</h2><p>Au premier allumage :</p><ul><li>Touche les pièces du bout du doigt : si l'une devient brûlante, débranche.</li><li>Rien ne s'allume ? Vérifie d'abord le sens des LED et les lignes + et −.</li><li>Compare tes mesures au multimètre avec celles du simulateur.`, `Build complete</h2><p>When you power up for the first time:</p><ul><li>Touch the parts with a fingertip: if one gets burning hot, disconnect the power.</li><li>Nothing lights up? First check which way around the LEDs are, and the + and − rails.</li><li>Compare your multimeter readings with the simulator's.`)}</li></ul><div class="actions"><button type="button" class="petit" id="prec">${TR(`Étape précédente</button>`, `Previous step</button>`)}<button type="button" class="petit" id="recom">${TR(`Recommencer`, `Start over`)}</button></div></section>`;
       $("#prec", z).onclick = () => aller(n - 1); $("#recom", z).onclick = () => aller(-1);
     }
   }
@@ -143,21 +143,21 @@ const Atelier = (() => {
   function prendre(t) { if (onglet === "reel") { onglet = "montage"; etapeR = -1; } if (outil && outil.t === t) outil = null; else { outil = { t, trous: [] }; sel = null; } survol = null; tout(); }
   function cliquerTrou(h) {
     const P = PIECES[outil.t], o = P.forme ? P.forme(h) : [...outil.trous, h];
-    if (!o || !o.every(trouLu)) return consigne(P.aide ? "Pas ici. " + P.aide : "Pas assez de place ici.");
-    const pris = o.find(x => occupe(x)) || (!P.forme && outil.trous.includes(h) && h); if (pris) return consigne(`Le trou ${pris} est déjà occupé. Prends un autre trou de la même colonne : ils sont reliés.`);
+    if (!o || !o.every(trouLu)) return consigne(P.aide ? TR("Pas ici. ", "Not here. ") + P.aide : TR("Pas assez de place ici.", "Not enough room here."));
+    const pris = o.find(x => occupe(x)) || (!P.forme && outil.trous.includes(h) && h); if (pris) return consigne(TR(`Le trou ${pris} est déjà occupé. Prends un autre trou de la même colonne : ils sont reliés.`, `Hole ${pris} is already taken. Use another hole in the same column: they are connected.`));
     if (!P.forme && o.length < 2) { outil.trous = o; return consigne(), synchro(); }
     memoriser(); const c = { id: nouvelId(), t: outil.t, p: o, ...P.def }; if (outil.v) c.v = outil.v; C().push(c);
     if (outil.t === "fil") { outil = { t: "fil", trous: [] }; sel = c.id; } else { sel = c.id; outil = null; } change();
   }
   function bouger(c, i, h) {
     const P = PIECES[c.t], o = !trouLu(h) ? null : P.forme ? P.forme(h) : c.p.map((x, k) => k === i ? h : x);
-    if (!o || !o.every(trouLu)) { consigne("Trou impossible. Exemples : a5, j12, +h3, -b20."); return false; }
-    const pris = o.find(x => occupe(x, c.id)) || (new Set(o).size < o.length && h); if (pris) { consigne(`Le trou ${pris} est déjà occupé.`); return false; }
+    if (!o || !o.every(trouLu)) { consigne(TR("Trou impossible. Exemples : a5, j12, +h3, -b20.", "That hole does not exist. Examples: a5, j12, +h3 (top + rail), -b20 (bottom − rail).")); return false; }
+    const pris = o.find(x => occupe(x, c.id)) || (new Set(o).size < o.length && h); if (pris) { consigne(TR(`Le trou ${pris} est déjà occupé.`, `Hole ${pris} is already taken.`)); return false; }
     if (o.join() === c.p.join()) return true; memoriser(); c.p = o; change(); return true;
   }
   function decaler(c, dx, dy) {
     const R = ["+h", "-h", ..."abcdefghij", "-b", "+b"], P = PIECES[c.t], o = c.p.map(h => { const [r, n] = trouLu(h); return (R[R.indexOf(r) + dy] || "?") + (n + dx); }), ok = o.every(trouLu) && (!P.forme || (P.forme(o[0]) || []).join() === o.join()) && !o.some(x => occupe(x, c.id));
-    if (ok) { memoriser(); c.p = o; change(); } else consigne("Pas de place de ce côté.");
+    if (ok) { memoriser(); c.p = o; change(); } else consigne(TR("Pas de place de ce côté.", "No room on that side."));
   }
   function retourner() { const c = piece(sel); if (c && !PIECES[c.t].forme) { memoriser(); c.p.reverse(); delete etats[c.id]; change(); } }
   function supprimer() { if (piece(sel)) { memoriser(); prj().c = C().filter(c => c.id !== sel); sel = null; change(); } }
@@ -204,7 +204,7 @@ const Atelier = (() => {
   /* ---------- Scène ---------- */
   function init3d() {
     const T = THREE, h = q(".scene"); rendu = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); fab = Fabrique();
-    rendu.shadowMap.enabled = true; rendu.shadowMap.type = T.PCFShadowMap; rendu.toneMapping = T.NeutralToneMapping; h.prepend(rendu.domElement); rendu.domElement.setAttribute("aria-label", "Plaque d'essai en 3D. Les pièces se gèrent aussi depuis la liste et les champs du panneau."); rendu.domElement.setAttribute("role", "img");
+    rendu.shadowMap.enabled = true; rendu.shadowMap.type = T.PCFShadowMap; rendu.toneMapping = T.NeutralToneMapping; h.prepend(rendu.domElement); rendu.domElement.setAttribute("aria-label", TR("Plaque d'essai en 3D. Les pièces se gèrent aussi depuis la liste et les champs du panneau.", "Breadboard in 3D. Parts can also be managed from the list and fields in the panel.")); rendu.domElement.setAttribute("role", "img");
     scene = new T.Scene(); scene.background = new T.Color(0x111817); scene.fog = new T.Fog(0x111817, 90, 210); const pm = new T.PMREMGenerator(rendu); scene.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; scene.environmentIntensity = .5; pm.dispose();
     const s = new T.DirectionalLight(0xfff1df, 1.75); s.position.set(-22, 46, 20); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -42, right: 42, top: 32, bottom: -32, near: 5, far: 110 }); s.shadow.bias = -.0004; s.shadow.normalBias = .04; s.shadow.radius = 5; scene.add(s);
     cam = new T.PerspectiveCamera(30, 1, 1, 400); ctl = new T.OrbitControls(cam, rendu.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: .12, minDistance: 14, maxDistance: 150, maxPolarAngle: 1.5, zoomToCursor: true }); ctl.addEventListener("change", () => sale = true); ctl.addEventListener("start", () => libre = true);
@@ -253,7 +253,7 @@ const Atelier = (() => {
     if (hh !== survol && !e.buttons || (glisse && h !== survol)) { survol = glisse ? h : hh; synchroFantome(); }
     bulle(e, c, hh);
   }
-  function bulle(e, c, h) { const b = q(".a-bulle"); if (!e || (!c && !h)) { b.hidden = true; return; } const k = q(".scene").getBoundingClientRect(), v = h && circ ? circ.tension(h) : null; b.hidden = false; b.textContent = c ? libelle(c) : nomTrou(h) + (v !== null ? " : " + volt(v) : circ ? " : relié à rien" : ""); b.style.transform = `translate(${Math.min(e.clientX - k.left + 14, k.width - 190)}px, ${e.clientY - k.top + 16}px)`; }
+  function bulle(e, c, h) { const b = q(".a-bulle"); if (!e || (!c && !h)) { b.hidden = true; return; } const k = q(".scene").getBoundingClientRect(), v = h && circ ? circ.tension(h) : null; b.hidden = false; b.textContent = c ? libelle(c) : nomTrou(h) + (v !== null ? TR(" : ", ": ") + volt(v) : circ ? TR(" : relié à rien", ": not connected") : ""); b.style.transform = `translate(${Math.min(e.clientX - k.left + 14, k.width - 190)}px, ${e.clientY - k.top + 16}px)`; }
   function relacher() { if (appui && appui.b) { appui.b.on = false; synchro(); } if (ctl) ctl.enabled = true; appui = null; glisse = null; }
   function haut(e) {
     if (!appui) return; const clic = Math.hypot(e.clientX - appui.x, e.clientY - appui.y) < 5, g = glisse, b = appui.b; relacher();
