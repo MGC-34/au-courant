@@ -1,0 +1,274 @@
+/* Atelier 3D : poser les pièces, simuler, puis reproduire le montage en vrai. */
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const nouvelId = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function atelierValide(a) {
+  return obj(a) && Array.isArray(a.projets) && a.projets.length > 0 && a.projets.every(p => obj(p) && /^\w+$/.test(p.id) && typeof p.nom === "string" && Array.isArray(p.c) && p.c.every(c => {
+    const P = obj(c) && Object.hasOwn(PIECES, c.t) && PIECES[c.t];
+    return P && /^\w+$/.test(c.id) && Array.isArray(c.p) && c.p.length === P.pins.length && c.p.every(trouLu) && (!P.vals || P.vals.includes(c.v)) && (P.vals || P.def.v === c.v) && (P.def.k === undefined || (Number.isFinite(c.k) && c.k >= 0 && c.k <= 1));
+  }));
+}
+const ORDRE_POSE = ["fil", "res", "diode", "ne555", "bouton", "inter", "npn", "nmos", "ldr", "led", "cond", "pot", "piezo", "moteur", "pile"];
+const NOMBRES = u => v => Math.abs(v) >= 1 ? nb(+v.toFixed(2)) + " " + u : nb(+(v * 1000).toFixed(Math.abs(v) < .01 ? 2 : 1)) + " m" + u;
+const volt = NOMBRES("V"), ampere = NOMBRES("A"), watt = NOMBRES("W");
+
+const Atelier = (() => {
+  let el, fab, scene, cam, rendu, comp, gtao, ctl, pieces3, marques, fantome, poignees, fumees = [], vues = new Map(), pret = false, sale = true;
+  let sel = null, outil = null, circ = null, etats = {}, onglet = "montage", etapeR = -1, annuler = [], refaire = [], survol = null, glisse = null, appui = null, lent = 0, son = true, audio = null, frq = {}, dernier = 0, tMes = 0, libre = false;
+  const q = s => $(s, el), prj = () => S.atelier.projets.find(p => p.id === S.atelier.cur) || S.atelier.projets[0], C = () => prj().c, piece = id => C().find(c => c.id === id);
+  const copie = (nom, c) => { const p = { id: nouvelId(), nom, c: c.map(x => ({ ...x, p: [...x.p], id: nouvelId() })) }; S.atelier.projets.push(p); S.atelier.cur = p.id; return p; };
+
+  function monter(hote) {
+    if (!S.atelier) { S.atelier = { projets: [], cur: "" }; copie(MODELES[0].nom, MODELES[0].c()); sauver(); }
+    if (!el) construire();
+    hote.replaceChildren(el);
+    if (!pret) try { init3d(); } catch (e) { console.error(e); q(".scene").innerHTML = `<p class="alerte" style="margin:20px">L'affichage 3D n'a pas pu démarrer. Mets à jour le pilote de ta carte graphique ou active l'accélération matérielle, puis relance l'appli.</p>`; }
+    ouvrirProjet(); dernier = performance.now(); requestAnimationFrame(boucle3d);
+  }
+
+  /* ---------- Interface ---------- */
+  function construire() {
+    el = document.createElement("div"); el.className = "atelier";
+    el.innerHTML = `<div class="a-haut"><select class="a-projet" aria-label="Projet ouvert"></select><button type="button" class="petit" data-a="gerer">Projet…</button><button type="button" class="petit" data-a="nouveau">Nouveau</button><button type="button" class="petit" data-a="modeles">Modèles</button><span class="vide"></span>
+      <button type="button" class="petit" data-a="annuler" title="Ctrl+Z">Annuler</button><button type="button" class="petit" data-a="refaire" title="Ctrl+Y">Rétablir</button><button type="button" class="petit" data-a="son" aria-pressed="true">Son</button><button type="button" class="bouton" data-a="allumer">Allumer</button></div>
+      <div class="a-palette" role="group" aria-label="Pièces">${Object.entries(PIECES).map(([t, P]) => `<button type="button" data-t="${t}"><span>${P.sym ? sym(P.sym) : t === "fil" ? `<svg class="schema" viewBox="-36 -33 72 66"><path class="trait" d="M-28 14C-20 -22 20 -22 28 14"/></svg>` : t === "ne555" ? `<svg class="schema" viewBox="-36 -33 72 66"><path class="trait" d="M-20 -14H20V14H-20ZM-14 -14V-22M-5 -14V-22M5 -14V-22M14 -14V-22M-14 14V22M-5 14V22M5 14V22M14 14V22"/></svg>` : `<svg class="schema" viewBox="-36 -33 72 66"><g class="trait"><path d="M-6 -8H-14V8H-6L6 18V-18ZM14 -8Q20 0 14 8M20 -14Q30 0 20 14"/></g></svg>`}</span>${P.nom}</button>`).join("")}</div>
+      <div class="scene"><div class="a-consigne" role="status"></div><div class="a-bulle" hidden></div><div class="a-vues"><button type="button" class="petit" data-a="face">Recentrer</button><button type="button" class="petit" data-a="dessus">Vue de dessus</button></div></div>
+      <aside class="a-panneau"><div class="a-onglets" role="group" aria-label="Panneau"><button type="button" data-o="montage">Montage</button><button type="button" data-o="reel">En réel</button></div><div class="a-corps"></div></aside>`;
+    el.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.a) actions[b.dataset.a](); if (b.dataset.t) prendre(b.dataset.t); if (b.dataset.o) { onglet = b.dataset.o; etapeR = onglet === "reel" ? (prj().etape ?? -1) : -1; if (onglet === "reel") { eteindre(); outil = null; sel = null; } tout(); }
+      if (b.dataset.sel) { sel = b.dataset.sel; outil = null; tout(); }
+    });
+    q(".a-projet").onchange = e => { S.atelier.cur = e.target.value; sauver(); ouvrirProjet(); };
+    document.addEventListener("keydown", clavier);
+  }
+  const actions = {
+    allumer() { circ ? eteindre() : allumer(); tout(); },
+    annuler() { if (annuler.length) { refaire.push(JSON.stringify(C())); prj().c = JSON.parse(annuler.pop()); change(false); } },
+    refaire() { if (refaire.length) { annuler.push(JSON.stringify(C())); prj().c = JSON.parse(refaire.pop()); change(false); } },
+    son() { son = !son; q('[data-a="son"]').setAttribute("aria-pressed", son); q('[data-a="son"]').textContent = son ? "Son" : "Son coupé"; },
+    nouveau() { copie("Projet " + (S.atelier.projets.length + 1), [{ ...PIECES.pile.def, id: "x", t: "pile", p: ["+h1", "-h1"] }]); sauver(); ouvrirProjet(); },
+    face() { libre = false; cadrer(false); }, dessus() { cadrer(true); libre = true; },
+    gerer() {
+      const p = prj(); dialogue(`<h2>Projet</h2><label class="champ">Nom<input type="text" id="pnom" maxlength="60" value="${esc(p.nom)}"></label>`, b => {
+        b("Enregistrer", () => { p.nom = $("#pnom").value.trim() || p.nom; sauver(); entete(); });
+        b("Dupliquer", () => { copie(p.nom + " (copie)", p.c); sauver(); ouvrirProjet(); }, "second");
+        b("Supprimer", () => dialogue(`<h2>Supprimer « ${esc(p.nom)} » ?</h2><p>Le montage sera perdu définitivement.</p>`, b => { b("Annuler", null, "second"); b("Supprimer", () => { S.atelier.projets = S.atelier.projets.filter(x => x !== p); if (!S.atelier.projets.length) copie(MODELES[0].nom, MODELES[0].c()); S.atelier.cur = S.atelier.projets.at(-1).id; sauver(); ouvrirProjet(); }, "danger"); }), "danger");
+      });
+    },
+    modeles() {
+      dialogue(`<h2>Projets modèles</h2><p class="discret">Chaque modèle s'ouvre en copie : modifie-le librement.</p><div class="a-modeles">${MODELES.map((m, i) => { const l = LECONS.find(l => l.id === m.lecon); return `<button type="button" class="option" data-m="${i}"><span><b>${m.nom}</b><br>${m.but}<br><small class="discret">Leçon ${l.n} : ${l.t}${S.faites[l.id] ? ", apprise" : ""}</small></span></button>`; }).join("")}</div>`, b => b("Fermer", null, "second"));
+      $$("[data-m]", $("#dlg")).forEach(b => b.onclick = () => { $("#dlg").close(); const m = MODELES[b.dataset.m]; copie(m.nom, m.c()); sauver(); ouvrirProjet(); });
+    }
+  };
+  function ouvrirProjet() { libre = false; eteindre(); sel = null; outil = null; annuler = []; refaire = []; onglet = "montage"; etapeR = -1; tout(); cadrer(false); }
+  function memoriser() { annuler.push(JSON.stringify(C())); if (annuler.length > 80) annuler.shift(); refaire = []; }
+  function change(garder = true) { if (sel && !piece(sel)) sel = null; delete prj().etape; sauver(); if (circ) relancer(); tout(); }
+  function tout() { entete(); panneau(); synchro(); consigne(); }
+  function entete() {
+    q(".a-projet").innerHTML = S.atelier.projets.map(p => `<option value="${p.id}" ${p === prj() ? "selected" : ""}>${esc(p.nom)}</option>`).join("");
+    const a = q('[data-a="allumer"]'); a.textContent = circ ? "Éteindre" : "Allumer"; a.classList.toggle("marche", !!circ);
+    q('[data-a="annuler"]').disabled = !annuler.length; q('[data-a="refaire"]').disabled = !refaire.length;
+    $$("[data-o]", el).forEach(b => b.setAttribute("aria-pressed", b.dataset.o === onglet)); $$("[data-t]", el).forEach(b => b.setAttribute("aria-pressed", !!outil && outil.t === b.dataset.t));
+  }
+  function consigne(t) {
+    const P = outil && PIECES[outil.t], z = q(".a-consigne");
+    z.textContent = t || (outil ? P.forme ? P.aide || `${P.nom} : clique le trou de gauche, les autres pattes suivent.` : `${P.nom}, ${P.pins[outil.trous.length]} : clique un trou.` : circ ? "En marche. Survole un trou pour lire sa tension, appuie sur les boutons." : onglet === "reel" ? "" : C().length > 1 ? "" : "Choisis une pièce, puis clique dans les trous de la plaque.");
+    z.hidden = !z.textContent; z.classList.toggle("erreur", !!t);
+  }
+  const occupe = (h, sauf) => C().find(c => c.id !== sauf && c.p.includes(h));
+
+  function panneau() {
+    const z = q(".a-corps"); if (onglet === "reel") return panneauReel(z);
+    const c = sel && piece(sel), P = c && PIECES[c.t];
+    z.innerHTML = `${c ? `<section class="a-piece"><h2>${esc(libelle(c))}</h2>${P.vals ? `<label class="champ">${c.t === "fil" || c.t === "led" ? "Couleur" : "Valeur"}<select data-v>${P.vals.map((v, i) => `<option value="${i}" ${v === c.v ? "selected" : ""}>${P.fmt(v)}</option>`).join("")}</select></label>` : ""}${c.t === "res" ? resistance(bandesDe(c.v)) : ""}<div class="a-k"></div><div class="mesure" ${circ ? "" : "hidden"}></div>
+      <div class="a-trous">${P.pins.map((n, i) => `<label class="champ">${n}<input type="text" data-i="${i}" value="${c.p[i]}" size="5" autocomplete="off" ${P.forme && i ? "disabled" : ""}></label>`).join("")}</div>${P.note ? `<p class="discret">${P.note}</p>` : ""}
+      <div class="actions">${P.forme ? "" : `<button type="button" class="petit" data-r>Retourner</button>`}<button type="button" class="petit danger" data-x>Supprimer</button></div></section>` : ""}
+      <section><h2>Conseils</h2><ul class="a-conseils"></ul></section>
+      <section><h2>Pièces du montage</h2><ul class="a-liste">${C().map(x => `<li><button type="button" data-sel="${x.id}" ${x.id === sel ? 'aria-current="true"' : ""}>${esc(libelle(x))}<small>${x.p[0]} … ${x.p.at(-1)}</small></button></li>`).join("")}</ul></section>`;
+    conseils();
+    if (!c) return;
+    if (P.vals) $("[data-v]", z).onchange = e => { memoriser(); c.v = P.vals[e.target.value]; delete etats[c.id]; change(); };
+    if (P.def.k !== undefined) { let noté = false; curseur($(".a-k", z), c.t === "ldr" ? "Lumière" : "Position", 0, 100, 1, Math.round(c.k * 100), v => v + " %", v => { if (!noté) { memoriser(); noté = true; entete(); } c.k = v / 100; sauver(); synchro(); }); }
+    if (c.t === "inter") { const b = document.createElement("button"); b.type = "button"; b.className = "petit"; b.textContent = "Basculer"; b.onclick = () => { c.on = !c.on; sauver(); synchro(); }; $(".a-k", z).append(b); }
+    if (c.t === "bouton") { const b = document.createElement("button"); b.type = "button"; b.className = "petit"; b.textContent = c.on ? "Relâcher" : "Garder appuyé"; b.onclick = () => { c.on = !c.on; b.textContent = c.on ? "Relâcher" : "Garder appuyé"; synchro(); }; $(".a-k", z).append(b); }
+    $$("[data-i]", z).forEach(i => i.onchange = () => { const h = i.value.trim().toLowerCase().replace("−", "-"); if (!bouger(c, +i.dataset.i, h)) i.value = c.p[i.dataset.i]; });
+    const r = $("[data-r]", z); if (r) r.onclick = retourner; $("[data-x]", z).onclick = supprimer;
+  }
+  function conseils() {
+    const u = $(".a-conseils", el); if (!u) return; const d = diagnostiquer(C(), circ), h = d.map(m => `<li class="${m.niv}">${m.id ? `<button type="button" data-sel="${m.id}">${m.t}</button>` : m.t}</li>`).join("") || `<li class="ok">${circ ? "Tout va bien : aucune pièce ne souffre." : C().length ? "Rien à signaler. Allume pour vérifier." : "Le montage est vide."}</li>`;
+    if (u.innerHTML !== h && u.dataset.h !== h) { u.innerHTML = h; u.dataset.h = h; }
+  }
+  function mesures() {
+    const m = $(".mesure", el); if (!m || !circ || !sel) return; const e = circ.el.find(e => e.c.id === sel);
+    m.hidden = !e; if (!e) return; const hs = e.s.hs;
+    m.innerHTML = hs ? `<b>Hors service</b> Éteins puis rallume pour la remplacer.` : `<span><b>${volt(e.u)}</b> tension</span><span><b>${ampere(e.im ?? e.i)}</b> courant</span>${/res|led|pot|npn|nmos|moteur/.test(e.c.t) ? `<span><b>${watt(Math.abs(e.p))}</b> puissance</span>` : ""}${e.c.t === "piezo" && frq[e.c.id]?.f ? `<span><b>${nb(Math.round(frq[e.c.id].f))} Hz</b> note</span>` : ""}`;
+  }
+
+  /* ---------- Guide pour le vrai montage ---------- */
+  const etapes = () => [...C()].sort((a, b) => ORDRE_POSE.indexOf(a.t) - ORDRE_POSE.indexOf(b.t));
+  function instruction(c) {
+    const [a, b] = c.p.map(nomTrou), P = PIECES[c.t];
+    if (c.t === "fil") return `Relie <b>${a}</b> à <b>${b}</b>.`;
+    if (c.t === "res") return `Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. Bandes : ${bandesDe(c.v).map(i => COULEURS[i][0]).join(", ")}. Le sens n'a pas d'importance.`;
+    if (c.t === "led") return `Patte longue en <b>${a}</b>, patte courte en <b>${b}</b>.`;
+    if (c.t === "diode") return `Côté sans anneau en <b>${a}</b>, côté <b>anneau</b> en <b>${b}</b>.`;
+    if (c.t === "cond") return c.v >= 1e-6 ? `Patte longue (+) en <b>${a}</b>, côté bande (−) en <b>${b}</b>. Choisis un modèle 25 V. À l'envers, il peut éclater.` : `Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. Pas de sens.`;
+    if (c.t === "ldr" || c.t === "piezo") return `Une patte en <b>${a}</b>, l'autre en <b>${b}</b>. ${c.t === "piezo" ? "Prends un modèle passif, sans oscillateur intégré." : "Pas de sens."}`;
+    if (c.t === "pile") return `Vérifie tout le montage, puis branche le fil rouge en <b>${a}</b> et le fil noir en <b>${b}</b>.${c.v === 5 ? " Utilise un module d'alimentation USB pour plaque d'essai." : ""}`;
+    if (c.t === "moteur") return `Fil rouge en <b>${a}</b>, fil noir en <b>${b}</b>.`;
+    if (c.t === "ne555") return `Encoche à gauche, à cheval sur la rainure : patte 1 en <b>${c.p[0]}</b>, patte 8 en <b>${c.p[7]}</b>.`;
+    if (c.t === "bouton") return `À cheval sur la rainure, coins en <b>${c.p.join(", ")}</b>. Vérifie au testeur de continuité quelles pattes sont reliées au repos.`;
+    return P.pins.map((n, i) => `${n} en <b>${c.p[i]}</b>`).join(", ") + "." + (P.note ? ` ${P.note} Contrôle le brochage sur la fiche de ton modèle.` : "");
+  }
+  function courses() { const n = {}; for (const c of C()) { const k = c.t === "fil" ? "Fils de liaison mâle-mâle" : c.t === "res" ? `${libelle(c)}, 1/4 W (${bandesDe(c.v).map(i => COULEURS[i][0]).join(", ")})` : c.t === "led" ? libelle(c) + ", 5 mm" : c.t === "cond" ? libelle(c) + (c.v >= 1e-6 ? ", chimique 25 V" : ", céramique") : c.t === "pile" && c.v === 9 ? "Pile 9 V avec son connecteur à fils" : libelle(c); n[k] = (n[k] || 0) + 1; } return [["Plaque d'essai 400 points", 1], ...Object.entries(n)]; }
+  function panneauReel(z) {
+    const L = etapes(), n = etapeR; if (n > L.length) etapeR = L.length;
+    const graves = diagnostiquer(C(), null).filter(m => m.niv === "mal");
+    if (!L.length) { z.innerHTML = `<section><h2>Rien à construire</h2><p>Pose d'abord des pièces dans l'onglet Montage.</p></section>`; return; }
+    if (n < 0) {
+      z.innerHTML = `<section>${graves.length ? `<div class="alerte"><b>Corrige avant de construire :</b><ul>${graves.map(g => `<li>${g.t}</li>`).join("")}</ul></div>` : ""}<h2>Il te faut</h2><ul class="a-courses">${courses().map(([t, k]) => `<li><b>${k}</b> ${esc(t)}</li>`).join("")}</ul><button type="button" class="petit" id="copier">Copier la liste</button></section><section><h2>Montage guidé</h2><p>${pl(L.length, "étape")}. Les pièces apparaissent une par une sur la plaque, l'alimentation en dernier.</p><button type="button" class="bouton" id="deb" ${graves.length ? "disabled" : ""}>Commencer le montage</button></section><section><p class="discret">Le simulateur calcule des pièces idéales. En vrai, les valeurs varient de quelques pour cent.</p></section>`;
+      $("#deb", z).onclick = () => aller(0);
+      $("#copier", z).onclick = async e => { const t = courses().map(([t, k]) => `${k} × ${t}`).join("\n"); let ok = true; try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); ok = document.execCommand("copy"); a.remove(); } e.target.textContent = ok ? "Liste copiée" : "Copie impossible"; };
+    } else if (n < L.length) {
+      const c = L[n]; z.innerHTML = `<section><p class="discret">Étape ${n + 1} sur ${L.length}</p><span class="jauge" style="width:100%"><i style="width:${n / L.length * 100}%"></i></span><h2 class="a-titre">${esc(libelle(c))}</h2>${c.t === "res" ? resistance(bandesDe(c.v)) : ""}<p class="a-inst">${instruction(c)}</p><div class="actions"><button type="button" class="bouton" id="suiv">C'est posé</button><button type="button" class="petit" id="prec">${n ? "Étape précédente" : "Retour à la liste"}</button></div></section>`;
+      $("#suiv", z).onclick = () => aller(n + 1); $("#prec", z).onclick = () => aller(n - 1);
+    } else {
+      z.innerHTML = `<section><h2>Montage terminé</h2><p>Au premier allumage :</p><ul><li>Touche les pièces du bout du doigt : si l'une devient brûlante, débranche.</li><li>Rien ne s'allume ? Vérifie d'abord le sens des LED et les lignes + et −.</li><li>Compare tes mesures au multimètre avec celles du simulateur.</li></ul><div class="actions"><button type="button" class="petit" id="prec">Étape précédente</button><button type="button" class="petit" id="recom">Recommencer</button></div></section>`;
+      $("#prec", z).onclick = () => aller(n - 1); $("#recom", z).onclick = () => aller(-1);
+    }
+  }
+  function aller(n) { etapeR = n; if (n < 0) delete prj().etape; else prj().etape = n; sauver(); tout(); }
+
+  /* ---------- Modifications ---------- */
+  function prendre(t) { if (onglet === "reel") { onglet = "montage"; etapeR = -1; } if (outil && outil.t === t) outil = null; else { outil = { t, trous: [] }; sel = null; } survol = null; tout(); }
+  function cliquerTrou(h) {
+    const P = PIECES[outil.t], o = P.forme ? P.forme(h) : [...outil.trous, h];
+    if (!o || !o.every(trouLu)) return consigne(P.aide ? "Pas ici. " + P.aide : "Pas assez de place ici.");
+    const pris = o.find(x => occupe(x)) || (!P.forme && outil.trous.includes(h) && h); if (pris) return consigne(`Le trou ${pris} est déjà occupé. Prends un autre trou de la même colonne : ils sont reliés.`);
+    if (!P.forme && o.length < 2) { outil.trous = o; return consigne(), synchro(); }
+    memoriser(); const c = { id: nouvelId(), t: outil.t, p: o, ...P.def }; if (outil.v) c.v = outil.v; C().push(c);
+    if (outil.t === "fil") { outil = { t: "fil", trous: [] }; sel = c.id; } else { sel = c.id; outil = null; } change();
+  }
+  function bouger(c, i, h) {
+    const P = PIECES[c.t], o = !trouLu(h) ? null : P.forme ? P.forme(h) : c.p.map((x, k) => k === i ? h : x);
+    if (!o || !o.every(trouLu)) { consigne("Trou impossible. Exemples : a5, j12, +h3, -b20."); return false; }
+    const pris = o.find(x => occupe(x, c.id)) || (new Set(o).size < o.length && h); if (pris) { consigne(`Le trou ${pris} est déjà occupé.`); return false; }
+    if (o.join() === c.p.join()) return true; memoriser(); c.p = o; change(); return true;
+  }
+  function decaler(c, dx, dy) {
+    const R = ["+h", "-h", ..."abcdefghij", "-b", "+b"], P = PIECES[c.t], o = c.p.map(h => { const [r, n] = trouLu(h); return (R[R.indexOf(r) + dy] || "?") + (n + dx); }), ok = o.every(trouLu) && (!P.forme || (P.forme(o[0]) || []).join() === o.join()) && !o.some(x => occupe(x, c.id));
+    if (ok) { memoriser(); c.p = o; change(); } else consigne("Pas de place de ce côté.");
+  }
+  function retourner() { const c = piece(sel); if (c && !PIECES[c.t].forme) { memoriser(); c.p.reverse(); delete etats[c.id]; change(); } }
+  function supprimer() { if (piece(sel)) { memoriser(); prj().c = C().filter(c => c.id !== sel); sel = null; change(); } }
+  function clavier(e) {
+    if (!el.isConnected || seance || $("#dlg").open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    const k = e.key, c = piece(sel), fl = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (e.ctrlKey || e.metaKey) { if (k.toLowerCase() === "z") { e.preventDefault(); actions[e.shiftKey ? "refaire" : "annuler"](); } else if (k.toLowerCase() === "y") { e.preventDefault(); actions.refaire(); } return; }
+    if (k === "Escape") { outil = null; sel = null; tout(); } else if (onglet === "reel") return;
+    else if ((k === "Delete" || k === "Backspace") && c) supprimer(); else if (k.toLowerCase() === "r" && c) retourner(); else if (fl && c) { e.preventDefault(); decaler(c, ...fl); }
+  }
+
+  /* ---------- Simulation ---------- */
+  function allumer() { etats = {}; frq = {}; onglet = "montage"; etapeR = -1; outil = null; relancer(); try { audio ||= new AudioContext(); audio.resume(); } catch { } }
+  function relancer() { circ = new Circuit(C(), etats); for (const [id, v] of vues) if (v.brule && !(etats[id] && etats[id].hs)) { v.brule = false; v.cle = ""; } }
+  function eteindre() { if (!circ) return; circ = null; etats = {}; for (const c of C()) if (c.t === "bouton") c.on = false; for (const v of vues.values()) { if (v.brule) v.cle = ""; if (!v.brule && v.g.userData.anime && !/pot|inter/.test(v.t)) v.g.userData.anime(0); } fumees.forEach(f => { scene.remove(f.s); f.s.material.dispose(); }); fumees = []; taire(); sale = true; if (pret) synchro(); }
+  function taire() { for (const f of Object.values(frq)) if (f.o) { f.o.stop(); f.o = null; } }
+  function simuler(dt) {
+    const n = Math.max(1, Math.round(dt / circ.dt)), t0 = performance.now(), somme = new Map(circ.el.map(e => [e, 0])); let k = 0;
+    const pz = circ.el.filter(e => e.c.t === "piezo");
+    for (; k < n; k++) {
+      circ.pas(); for (const e of circ.el) somme.set(e, somme.get(e) + e.i);
+      for (const e of pz) { const f = frq[e.c.id] ||= { m: 0, h: false, a: 0, der: 0, per: 0 }; f.m += (e.u - f.m) * Math.min(1, circ.dt * 60); f.a = Math.max(f.a * (1 - circ.dt * 20), Math.abs(e.u - f.m)); const s = Math.max(.15, f.a * .2); if (!f.h && e.u > f.m + s) { f.h = true; const P = circ.t - f.der; f.der = circ.t; f.per = f.per && Math.abs(P - f.per) < f.per * .3 ? f.per * .8 + P * .2 : P; } else if (f.h && e.u < f.m - s) f.h = false; }
+      if (k % 20 === 0 && performance.now() - t0 > 11) { k++; break; }
+    }
+    for (const [e, s] of somme) e.im = s / k;
+    for (const e of pz) {
+      const f = frq[e.c.id]; f.f = f.per && circ.t - f.der < Math.max(.06, f.per * 3) && f.per < 1 / 25 ? 1 / f.per : 0; const joue = f.f && son && audio;
+      if (joue && !f.o) { f.o = audio.createOscillator(); f.g = audio.createGain(); f.o.type = "square"; f.g.gain.value = 0; f.o.connect(f.g).connect(audio.destination); f.o.start(); }
+      if (f.o) { if (f.f) f.o.frequency.setTargetAtTime(Math.min(f.f, 12000), audio.currentTime, .01); f.g.gain.setTargetAtTime(joue ? .045 : 0, audio.currentTime, .01); }
+    }
+    for (const e of circ.el) {
+      const v = vues.get(e.c.id); if (!v) continue; const a = v.g.userData.anime;
+      if (e.s.hs) { if (!v.brule) bruler(v); continue; } if (e.c.t === "led") a(e.im < 5e-5 ? 0 : Math.min(1.3, Math.sqrt(e.im / .02)));
+      if (e.c.t === "piezo") a(frq[e.c.id].f ? Math.random() : 0); if (e.c.t === "moteur" && Math.abs(e.u) > .8) v.g.userData.tourne(Math.sign(e.u) * Math.min(.95, Math.abs(e.u) * dt * 6));
+    }
+  }
+  function bruler(v) {
+    v.brule = true; const noir = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 1 }); if (v.g.userData.anime) v.g.userData.anime(0);
+    v.g.traverse(o => { if (o.isMesh && !(o.material.metalness > .9)) { if (o.material.map) o.visible = false; else o.material = noir; } });
+    const b = new THREE.Box3().setFromObject(v.g), m = b.getCenter(new THREE.Vector3()); if (/pile|moteur/.test(v.t)) m.y = 5;
+    if (!calme()) for (let i = 0; i < 16; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fab.rond(), color: 0x9aa09e, transparent: true, opacity: 0, depthWrite: false })); s.raycast = () => { }; s.position.copy(m); scene.add(s); fumees.push({ s, t: -i * .11, x: Math.random() - .5, z: Math.random() - .5, b: m.clone() }); }
+  }
+
+  /* ---------- Scène ---------- */
+  function init3d() {
+    const T = THREE, h = q(".scene"); rendu = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); fab = Fabrique();
+    rendu.shadowMap.enabled = true; rendu.shadowMap.type = T.PCFShadowMap; rendu.toneMapping = T.NeutralToneMapping; h.prepend(rendu.domElement); rendu.domElement.setAttribute("aria-label", "Plaque d'essai en 3D. Les pièces se gèrent aussi depuis la liste et les champs du panneau."); rendu.domElement.setAttribute("role", "img");
+    scene = new T.Scene(); scene.background = new T.Color(0x111817); scene.fog = new T.Fog(0x111817, 90, 210); const pm = new T.PMREMGenerator(rendu); scene.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; scene.environmentIntensity = .5; pm.dispose();
+    const s = new T.DirectionalLight(0xfff1df, 1.75); s.position.set(-22, 46, 20); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -42, right: 42, top: 32, bottom: -32, near: 5, far: 110 }); s.shadow.bias = -.0004; s.shadow.normalBias = .04; s.shadow.radius = 5; scene.add(s);
+    cam = new T.PerspectiveCamera(30, 1, 1, 400); ctl = new T.OrbitControls(cam, rendu.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: .12, minDistance: 14, maxDistance: 150, maxPolarAngle: 1.5, zoomToCursor: true }); ctl.addEventListener("change", () => sale = true); ctl.addEventListener("start", () => libre = true);
+    pieces3 = new T.Group(); marques = new T.Group(); poignees = new T.Group(); scene.add(fab.tapis(), fab.plaque3d(), pieces3, marques, poignees);
+    comp = new T.EffectComposer(rendu, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })); comp.addPass(new T.RenderPass(scene, cam)); gtao = new T.GTAOPass(scene, cam, 4, 4); gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 2, scale: 1.1 }); comp.addPass(gtao);
+    const rg = gtao.render.bind(gtao); gtao.render = (...a) => { const cache = [marques, poignees]; scene.traverseVisible(o => { if (o.isSprite) cache.push(o); }); if (fantome) cache.push(fantome); cache.forEach(o => o.visible = false); rg(...a); cache.forEach(o => o.visible = true); };
+    comp.addPass(new T.UnrealBloomPass(new T.Vector2(4, 4), .3, .5, 1.9)); comp.addPass(new T.OutputPass());
+    new ResizeObserver(taille).observe(h); pret = true; taille(); cadrer(false);
+    const d = rendu.domElement; d.addEventListener("pointerdown", bas); d.addEventListener("pointermove", bouge); addEventListener("pointerup", haut); d.addEventListener("pointerleave", () => { survol = null; bulle(null); synchroFantome(); }); addEventListener("blur", () => relacher());
+  }
+  function taille() { const h = q(".scene"), w = h.clientWidth, H = h.clientHeight; if (!pret || !w || !H) return; const r = Math.min(devicePixelRatio, lent > 1 ? 1 : 2); rendu.setPixelRatio(r); rendu.setSize(w, H); comp.setPixelRatio(r); comp.setSize(w, H); cam.aspect = w / H; cam.updateProjectionMatrix(); if (!libre) cadrer(false); sale = true; }
+  function cadrer(dessus) { if (!pret) return; const droite = C().some(c => c.t === "moteur"), x = droite ? 0 : -6, larg = droite ? 61 : 54, d = Math.max(50, larg / 2 / Math.tan(15 * Math.PI / 180) / cam.aspect * 1.14); ctl.target.set(x, 0, dessus ? 0 : 1); dessus ? cam.position.set(x, d, .05) : cam.position.set(x + d * .07, d * .74, d * .68); ctl.update(); sale = true; }
+  function anneau(h, coul, r = .5) { const p = posTrou(h), o = new THREE.Mesh(new THREE.RingGeometry(r * .62, r, 28), new THREE.MeshBasicMaterial({ color: coul, depthTest: false, transparent: true })); o.rotation.x = -Math.PI / 2; o.position.set(p.x, .05, p.z); o.renderOrder = 5; return o; }
+  function vider(g) { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); } }
+  function synchro() {
+    if (!pret) return; const visibles = etapeR >= 0 ? new Set(etapes().slice(0, etapeR + 1).map(c => c.id)) : null, vus = new Set(), rang = {};
+    for (const c of C()) {
+      vus.add(c.id); const n = rang[c.t] = (rang[c.t] ?? -1) + 1, cle = JSON.stringify([c.t, c.p, c.v, /pile|moteur/.test(c.t) ? n : 0]); let v = vues.get(c.id);
+      if (!v || v.cle !== cle) { if (v) { pieces3.remove(v.g); fab.liberer(v.g); } v = { g: fab.piece(c, n), cle, t: c.t }; vues.set(c.id, v); pieces3.add(v.g); }
+      v.g.visible = !visibles || visibles.has(c.id); const a = v.brule ? null : v.g.userData.anime; if (!a) continue; if (c.t === "pot") a(c.k); if (c.t === "bouton" || c.t === "inter") a(c.on);
+    }
+    for (const [id, v] of vues) if (!vus.has(id)) { pieces3.remove(v.g); fab.liberer(v.g); vues.delete(id); }
+    vider(poignees); const c = etapeR >= 0 ? etapes()[etapeR] : piece(sel);
+    if (c) c.p.forEach((h, i) => { const p = posTrou(h), prise = etapeR < 0 && (!PIECES[c.t].forme || !i); poignees.add(anneau(h, 0xffb52e, prise ? .62 : .5)); if (prise) { const s = new THREE.Mesh(new THREE.SphereGeometry(.42, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffb52e, depthTest: false, transparent: true, opacity: .85 })); s.position.set(p.x, .3, p.z); s.renderOrder = 6; s.userData.i = i; poignees.add(s); } });
+    synchroFantome(); sale = true;
+  }
+  function synchroFantome() {
+    if (!pret) return; vider(marques); if (fantome) { scene.remove(fantome); fab.liberer(fantome); fantome = null; } sale = true;
+    if (survol && etapeR < 0) { const g = groupe(survol); for (const r of Object.keys(Z_RANG)) for (let n = 1; n <= 30; n++) if (groupe(r + n) === g) marques.add(anneau(r + n, r + n === survol ? 0xff8a1e : 0x35c46b, r + n === survol ? .55 : .34)); }
+    if (!outil) return; outil.trous.forEach(h => marques.add(anneau(h, 0xffb52e, .6))); if (!survol) return;
+    const P = PIECES[outil.t], t = P.forme ? P.forme(survol) : outil.trous.length ? [outil.trous[0], survol] : null; if (!t || !t.every(trouLu) || new Set(t).size < t.length) return;
+    fantome = fab.piece({ ...P.def, t: outil.t, p: t, id: "" }, C().filter(c => c.t === outil.t).length); fantome.traverse(o => { if (o.isMesh) { o.castShadow = false; o.raycast = () => { }; o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .55; } if (o.isLight) o.visible = false; }); scene.add(fantome);
+  }
+  const rayon = () => { const r = new THREE.Raycaster(); return r; };
+  function viser(e) { const b = rendu.domElement.getBoundingClientRect(), r = rayon(); r.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam); return r; }
+  function trouSous(r) { const p = r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()); if (!p) return null; const n = Math.round(p.x + 15.5); if (n < 1 || n > 30 || Math.abs(p.x + 15.5 - n) > .5) return null; const z = Object.entries(Z_RANG).find(([, z]) => Math.abs(z - p.z) <= .5); return z ? z[0] + n : null; }
+  function pieceSous(r) { const h = r.intersectObjects(pieces3.children.filter(g => g.visible), true).find(x => x.object.isMesh); if (!h) return null; let o = h.object; while (o && !o.userData.id) o = o.parent; return o ? piece(o.userData.id) : null; }
+  function bas(e) {
+    if (e.button) return; const r = viser(e); appui = { x: e.clientX, y: e.clientY };
+    if (outil) return; const pg = r.intersectObjects(poignees.children.filter(o => o.userData.i !== undefined))[0];
+    if (pg) { glisse = { c: piece(sel), i: pg.object.userData.i }; ctl.enabled = false; rendu.domElement.setPointerCapture(e.pointerId); return; }
+    const c = pieceSous(r); if (circ && c && c.t === "bouton") { c.on = true; appui.b = c; ctl.enabled = false; synchro(); }
+  }
+  function bouge(e) {
+    const r = viser(e), h = trouSous(r), c = outil || glisse ? null : pieceSous(r), hh = c ? null : h; rendu.domElement.style.cursor = glisse ? "grabbing" : c || outil ? "pointer" : "grab";
+    if (hh !== survol && !e.buttons || (glisse && h !== survol)) { survol = glisse ? h : hh; synchroFantome(); }
+    bulle(e, c, hh);
+  }
+  function bulle(e, c, h) { const b = q(".a-bulle"); if (!e || (!c && !h)) { b.hidden = true; return; } const k = q(".scene").getBoundingClientRect(), v = h && circ ? circ.tension(h) : null; b.hidden = false; b.textContent = c ? libelle(c) : nomTrou(h) + (v !== null ? " : " + volt(v) : circ ? " : relié à rien" : ""); b.style.transform = `translate(${Math.min(e.clientX - k.left + 14, k.width - 190)}px, ${e.clientY - k.top + 16}px)`; }
+  function relacher() { if (appui && appui.b) { appui.b.on = false; synchro(); } if (ctl) ctl.enabled = true; appui = null; glisse = null; }
+  function haut(e) {
+    if (!appui) return; const clic = Math.hypot(e.clientX - appui.x, e.clientY - appui.y) < 5, g = glisse, b = appui.b; relacher();
+    if (g) { const h = trouSous(viser(e)); if (h && !clic) bouger(g.c, g.i, h); survol = null; synchroFantome(); return; }
+    if (!clic || e.target !== rendu.domElement) return; const r = viser(e);
+    if (outil) { const h = trouSous(r); if (h) cliquerTrou(h); return; }
+    if (onglet === "reel") return; const c = pieceSous(r); if (c && c.t === "inter" && circ) { c.on = !c.on; sauver(); } if (b) { sel = b.id; return tout(); } sel = c ? c.id : null; tout();
+  }
+  function boucle3d(t) {
+    if (!el.isConnected) { eteindre(); return; } requestAnimationFrame(boucle3d); if (!pret) return; const dt = Math.min(.05, (t - dernier) / 1000); dernier = t; if (dt <= 0) return;
+    if (circ) { simuler(dt); sale = true; if (t - tMes > 180) { tMes = t; mesures(); conseils(); } }
+    for (const f of [...fumees]) { f.t += dt; const k = f.t / 2.6; if (k > 1) { scene.remove(f.s); f.s.material.dispose(); fumees.splice(fumees.indexOf(f), 1); } else if (k > 0) { f.s.position.set(f.b.x + f.x * k * 5, f.b.y + k * 13, f.b.z + f.z * k * 5); f.s.scale.setScalar(1.6 + k * 7); f.s.material.opacity = Math.sin(k * Math.PI) * .3; } sale = true; }
+    ctl.update(); if (!sale || document.hidden) return; sale = false; comp.render();
+    /* Allège le rendu si la machine peine */
+    if (circ) { boucle3d.m = (boucle3d.m ?? .016) * .97 + dt * .03; if (boucle3d.m > .034 && lent < 2) { lent++; boucle3d.m = .016; if (lent === 1) gtao.enabled = false; else taille(); } }
+  }
+  return { monter, get _() { return { circ, C, sel, vues, cam, prj, lent, posEcran: h => { const p = posTrou(h), v = new THREE.Vector3(p.x, 0, p.z).project(cam), b = rendu.domElement.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; } }; } };
+})();
