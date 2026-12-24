@@ -24,7 +24,7 @@ const PIECES = {
 };
 /* "470 Ω resistor", "red LED" : en anglais, la valeur passe avant le nom */
 const libelleEn = (c, P) => { const v = P.vals ? P.fmt(c.v) : "", n = P.nom.toLowerCase(), M = t => t[0].toUpperCase() + t.slice(1); return c.t === "led" ? M(v) + " LED" : c.t === "fil" ? M(v) + " wire" : c.t === "pile" ? v : P.vals ? `${v} ${n}` : c.t === "piezo" ? "Passive piezo" : typeof c.v === "string" && c.v !== P.nom ? `${P.nom} ${c.v}` : P.nom; };
-const libelle = c => { const P = PIECES[c.t]; return LANGUE === "en" ? libelleEn(c, P) : c.t === "led" ? `LED ${P.fmt(c.v)}` : c.t === "fil" ? `Fil ${c.v}` : c.t === "pile" ? P.fmt(c.v) : P.vals ? `${P.nom} ${P.fmt(c.v)}` : typeof c.v === "string" && c.v !== P.nom ? `${P.nom} ${c.v}` : P.nom; };
+const libelle = c => { const P = PIECES[c.t]; return P.genre ? c.t === "pico" ? "Raspberry Pi " + c.v : c.t === "rpi" ? c.v : c.t === "dht" ? P.nom.replace("DHT", c.v) : P.nom : LANGUE === "en" ? libelleEn(c, P) : c.t === "led" ? `LED ${P.fmt(c.v)}` : c.t === "fil" ? `Fil ${c.v}` : c.t === "pile" ? P.fmt(c.v) : P.vals ? `${P.nom} ${P.fmt(c.v)}` : typeof c.v === "string" && c.v !== P.nom ? `${P.nom} ${c.v}` : P.nom; };
 
 let _m = 0; const p = (t, trous, o = {}) => ({ id: "m" + (++_m), t, p: PIECES[t].forme ? PIECES[t].forme(trous) : trous.split(" "), ...PIECES[t].def, ...o });
 const f = (a, b, v = "vert") => p("fil", a + " " + b, { v });

@@ -1,6 +1,6 @@
 /* Fabrication des pièces en 3D. Unité : 1 = 2,54 mm, l'écart entre deux trous. */
 const Z_RANG = { "+h": -9.4, "-h": -8.4, a: -5.5, b: -4.5, c: -3.5, d: -2.5, e: -1.5, f: 1.5, g: 2.5, h: 3.5, i: 4.5, j: 5.5, "-b": 8.4, "+b": 9.4 };
-const posTrou = h => { const [r, c] = trouLu(h); return { x: c - 15.5, z: Z_RANG[r] }; };
+const posTrou = h => { const [r, c] = trouLu(h); return POS_FIXE[r] ? POS_FIXE[r][c - 1] : { x: c - 15.5, z: Z_RANG[r] }; };
 const bandesDe = v => { let z = 0; v = Math.round(v); while (v >= 100) { v = Math.round(v / 10); z++; } return [Math.floor(v / 10), v % 10, z]; };
 const COUL_FIL = { rouge: 0xd8281c, noir: 0x1c1d1f, vert: 0x1f9a4a, bleu: 0x2358c9, jaune: 0xf0bd14, blanc: 0xe9ebe8, orange: 0xee7414 };
 
@@ -104,6 +104,58 @@ function Fabrique() {
       P.forEach((p, i) => cable(g, [X - 4.6, Z + (i ? 1 : -1)], p, i ? 0x1c1d1f : 0xd8281c, i)); g.userData.tourne = a => { h.rotation.y -= a; };
     }
   };
+  /* ---------- Cartes et modules ---------- */
+  const pcb = c => mat(c, .42, 0, { clearcoat: .5, clearcoatRoughness: .4 }), aPlat = (g, t, l, h, x, y, z, coul = "#e8ece9") => { const o = texte(t, l, h, coul); o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; };
+  const voyant = (g, x, y, z, coul) => { const m = new T.MeshStandardMaterial({ color: 0x55605c, emissive: coul, emissiveIntensity: 0, roughness: .4 }); g.add(maille(new T.RoundedBoxGeometry(.7, .3, .4, 2, .08), m, x, y, z)); return v => { m.emissiveIntensity = v * 3; }; };
+  const etiquettes = (g, l, h, y, L, taille = 52, coul = "#f2f4f0") => { const E = 80, tx = toile(Math.round(l * E), Math.round(h * E), (x, w, H) => { x.fillStyle = coul; x.textBaseline = "middle"; x.textAlign = "center"; for (const [t, px, pz, vert, al] of L) { let s = taille; x.save(); x.translate((px + l / 2) * E, (pz + h / 2) * E); if (vert) { x.rotate(-Math.PI / 2); x.textAlign = al || "center"; } x.font = `600 ${s}px Bahnschrift, sans-serif`; const mx = vert ? 130 : 9e9, W = x.measureText(t).width; if (W > mx) x.font = `600 ${s * mx / W}px Bahnschrift, sans-serif`; x.fillText(t, 0, 0); x.restore(); } }); tx.anisotropy = 16; const o = new T.Mesh(new T.PlaneGeometry(l, h), new T.MeshStandardMaterial({ map: tx, transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 })); o.rotation.x = -Math.PI / 2; o.position.y = y; g.add(o); };
+  function carte3d(g, c) {
+    const K = CARTES[c.t]; let led;
+    if (!K.fixe) {
+      const y = 1.35, ec = (Z_RANG[K.rangs[1]] - Z_RANG[K.rangs[0]]) / 2; g.add(boite(K.L, .55, K.l, pcb(K.coul), 0, y, 0, .2));
+      for (const s of [-1, 1]) { g.add(boite(K.n, .95, .95, M.noir, 0, .58, s * ec, .05)); for (let i = 0; i < K.n; i++) g.add(cyl(.12, 1.5, M.metal, i - (K.n - 1) / 2, -.1, s * ec, .12, 10), cyl(.3, .1, M.or, i - (K.n - 1) / 2, y + .3, s * ec, .3, 16)); }
+      etiquettes(g, K.L, K.l, y + .3, K.br.map((b, i) => { const s = i < K.n ? -1 : 1; return [b.nom.replace("GPIO", ""), (i % K.n) - (K.n - 1) / 2, s * (ec - .5), true, s < 0 ? "right" : "left"]; }), K.l < 8 ? 40 : 50);
+      const L2 = K.L / 2; g.add(boite(2.5, 1.1, 3.1, M.metal, -L2 + .8, y + .8, 0, .15));
+      if (/esp|8266|mcu|d1mini/.test(c.t) && c.t !== "esp32c3") { const lm = c.t === "d1mini" ? 5.4 : 7; g.add(boite(lm, .3, 6, M.noirMat, L2 - lm / 2 + .1, y + .4, 0, .05), boite(lm - 2.2, .9, 5, M.metal, L2 - lm / 2 - .7, y + .8, 0, .1)); aPlat(g, c.t.startsWith("esp32") ? (c.t === "esp32s3" ? "ESP32-S3" : "ESP32") : "ESP8266", 4, 1.1, L2 - lm / 2 - .7, y + 1.27, 0, "#3b4042"); }
+      else { g.add(boite(2.6, .45, 2.6, M.noir, c.t === "esp32c3" ? 0 : 1.2, y + .5, 0, .06)); if (/W/.test(c.v)) g.add(boite(3.6, .7, 3.2, M.metal, 6, y + .6, 0, .1)); if (c.t !== "esp32c3") aPlat(g, c.v.replace("Arduino ", ""), 3.2, .9, -3.2, y + .32, 0); }
+      led = voyant(g, -L2 + (c.t === "esp32c3" ? 2.5 : 3), y + .4, -1, K.famille === "avr" ? 0xffa21a : K.famille === "pico" ? 0x36ff5a : 0x2d6bff);
+    } else if (c.t === "uno") {
+      const z = -23.6, X = 2.24; g.add(boite(27, .6, 21, pcb(0x0b6a78), X, -2.6, z, .3));
+      const rail = (a, b, zz) => { const xs = POS_FIXE.u.slice(a, b).map(q => q.x), m = (Math.min(...xs) + Math.max(...xs)) / 2, l = Math.max(...xs) - Math.min(...xs) + 1; g.add(boite(l, 2.3, 1, M.noir, m, -1.15, zz, .06)); xs.forEach(x => g.add(boite(.42, .05, .42, mat(0x050505, 1), x, .01, zz, .01))); }; rail(0, 8, -33); rail(8, 14, -33); rail(14, 22, -14); rail(22, 32, -14);
+      const G = new T.Group(); G.position.set(X, 0, z); g.add(G); etiquettes(G, 27, 21, -2.28, K.br.map((b, i) => [b.nom, POS_FIXE.u[i].x - X, (i < 14 ? -33 + 1.9 : -14 - 1.9) - z, true]), 50);
+      g.add(boite(5.5, 4.2, 4.6, M.metal, X + 12.5, -.4, z + 5.5, .2), boite(5.2, 4.2, 3.6, M.noir, X + 12, -.4, z - 6.5, .4), boite(13.8, 1.3, 3, M.noir, X - 4, -1.4, z - 3.6, .1)); aPlat(g, "ATMEGA328P", 7, 1.2, X - 4, -.73, z - 3.6, "#b9bdbb"); aPlat(g, "ARDUINO UNO", 11, 1.7, X - 2, -2.27, z + 2.6);
+      led = voyant(g, X + 5.4, -2.1, z + 5.8, 0xffa21a);
+    } else {
+      const zero = /Zero/.test(c.v), L = zero ? 25.6 : 33.5, l = zero ? 11.8 : 22, x = zero ? 0 : -3.95, z = -13.1 - l / 2; g.add(boite(L, .55, l, pcb(0x1e7a3c), x, -1.9, z, .8), boite(20.2, 1, 2.1, M.noir, 0, -1.1, -14.5, .06));
+      POS_FIXE.r.forEach(q => g.add(boite(.26, 1.8, .26, M.or, q.x, -.2, q.z, .03)));
+      const G = new T.Group(); G.position.set(x, 0, z); g.add(G); etiquettes(G, L, l, -1.61, K.br.flatMap((b, i) => i % 2 ? [] : [[b.nom.replace("GPIO", ""), POS_FIXE.r[i].x - x, -16.7 - z, true]]).concat([["1", 10.4 - x, -15 - z], ["2", 10.4 - x, -14 - z], ["39", -10.6 - x, -15 - z], ["40", -10.6 - x, -14 - z]]), 50);
+      g.add(boite(zero ? 4.6 : 5.6, .6, zero ? 4.6 : 5.6, zero ? M.noir : M.metal, zero ? -1 : 1, -1.35, z - (zero ? 1.6 : 1), .1)); aPlat(g, c.v.replace("Raspberry Pi ", "Pi "), 6.4, 1.4, zero ? 7 : 7.5, -1.6, z - (zero ? 3.4 : 5));
+      if (!zero) { for (const [i, h] of [[0, 5.2], [1, 6], [2, 6]].entries()) g.add(boite(6.8, h[1], h[0] ? 5.2 : 6.2, M.metal, x - L / 2 + 2.9, -1.6 + h[1] / 2, z - 7 + i * 7, .15)); g.add(boite(4.8, .5, 3.6, M.noir, -4.5, -1.4, z + 1, .06)); }
+      led = voyant(g, zero ? 11 : 11.4, -1.5, z + (zero ? 3 : 7.6), 0x36ff5a);
+    }
+    const inv = K.inv, base = K.led; led(0);
+    g.userData.maj = e => { if (!e || !e.s.alim) return led(0); const b = base && e.s.puce.br[base]; if (!base) return led(.8); if (!b || b.m !== "out") return led(0); const v = b.duty ?? (b.hz ? .5 : b.v); led(inv ? 1 - v : v); };
+  }
+  const pattesLigne = (g, n, y = 1) => { g.add(boite(n, .9, .95, M.noir, 0, .5, 0, .05)); for (let i = 0; i < n; i++) g.add(cyl(.12, 1.9, M.metal, i - (n - 1) / 2, .05, 0, .12, 10)); };
+  const debout = (g, l, h, coul) => { const o = boite(l, h, .5, pcb(coul), 0, .9 + h / 2, -.35, .1); g.add(o); return .9; };
+  const marque = (g, t, y, z = -.09, s = 1) => { const n = PIECES[t].pins, w = n.length, E = 90, tx = toile(w * E, E, x => { x.fillStyle = "#eef1ee"; x.textAlign = "center"; x.textBaseline = "middle"; n.forEach((m, i) => { m = m.split(" (")[0]; let f = 40; x.font = `600 ${f}px Bahnschrift, sans-serif`; const W = x.measureText(m).width; if (W > 80) x.font = `600 ${f * 80 / W}px Bahnschrift, sans-serif`; x.fillText(m, (i + .5) * E, E / 2); }); }), o = new T.Mesh(new T.PlaneGeometry(w, 1), new T.MeshStandardMaterial({ map: tx, transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 })); o.position.set(0, y, z); g.add(o); };
+  const ecran3d = (l, h, W, H) => { const t = toile(W, H, () => { }), o = new T.Mesh(new T.PlaneGeometry(l, h), new T.MeshBasicMaterial({ map: t })), x = t.image.getContext("2d"); let vu = null; return [o, (cle, f) => { if (cle === vu) return; vu = cle; f(x, W, H); t.needsUpdate = true; }]; };
+  const lignesDe = (e, C, t) => { const k = e && e.s.ok && C.cartes.find(k => k.s.alim && !k.s.hs && k.s.puce.i2c(C, k, t).includes(e)); return k ? k.s.puce.ecran : null; };
+  Object.assign(F, {
+    hcsr04(g) { pattesLigne(g, 4); debout(g, 17.7, 7.9, 0x15508c); marque(g, "hcsr04", 1.6); for (const s of [-1, 1]) { const a = cyl(3.1, 4.6, M.metal, s * 5.1, 5.1, 2.2), b = cyl(2.5, .1, M.noirMat, s * 5.1, 5.1, 4.52); a.rotation.x = b.rotation.x = Math.PI / 2; g.add(a, b); } const t = texte("HC-SR04", 3.6, 1); t.position.set(0, 7.6, -.09); g.add(t); },
+    dht(g, c) { pattesLigne(g, 3); const b = c.v === "DHT11"; debout(g, 6, 10.5, 0x1b1d20); marque(g, "dht", 1.6); g.add(boite(4.9, 7.2, 2.4, mat(b ? 0x2f7fd0 : 0xf1f0ea, .5), 0, 7, 1.1, .2)); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) g.add(boite(1, .5, .06, M.noirMat, -1.4 + j * 1.4, 5.4 + i * .85, 2.3, .02)); },
+    bme280(g) { pattesLigne(g, 4); debout(g, 5.4, 4.6, 0x6a2c8e); marque(g, "bme280", 1.6); g.add(boite(1.1, 1.1, .4, M.metal, 0, 3.7, .05, .05)); const t = texte("BME280", 3, .8); t.position.set(0, 4.9, -.09); g.add(t); },
+    pir(g) { pattesLigne(g, 3); debout(g, 12.6, 9.4, 0x1f7a42); marque(g, "pir", 1.6); const d = maille(new T.SphereGeometry(4.3, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xf4f3ec, .35, 0, { transparent: true, opacity: .95 }), 0, 5.8, .4); d.rotation.x = Math.PI / 2; g.add(boite(9, 7.6, .8, M.blanc, 0, 5.8, .1, .1), d); const l = voyant(g, 5.3, 1.7, .1, 0xff3a22); g.userData.maj = e => l(e && e.s.ok && e.c.on ? 1 : 0); },
+    sol(g) { pattesLigne(g, 3); const b = boite(9, 38.6 * .5, .5, pcb(0x17191b), 0, 0, 0, .3); g.add(boite(5.6, 4, .5, pcb(0x17191b), 0, 2.9, -.35, .15)); marque(g, "sol", 1.6); const t = texte(TR("SOL", "SOIL"), 3, 1); t.position.set(0, 3.6, -.09); g.add(t); g.remove(b); b.geometry.dispose(); },
+    joy(g) { pattesLigne(g, 5); g.add(boite(10, .5, 13, pcb(0x1b1d20), 0, 1.4, -6.6, .2), boite(6.4, 3.4, 6.4, M.noirMat, 0, 3.2, -7, .5)); const p2 = new T.Group(); p2.position.set(0, 4.6, -7); p2.add(cyl(.8, 2.6, M.noir, 0, 1.2, 0), cyl(2.9, .9, M.noir, 0, 2.7, 0, 2.4)); g.add(p2); g.userData.anime = c => { if (!c) return; p2.rotation.z = -(c.k - .5) * .8; p2.rotation.x = -(c.k2 - .5) * .8; p2.position.y = c.on ? 4.2 : 4.6; }; },
+    servo(g, c, P, n) { const X = 25, Z = -2 + n * 13, b = mat(0x2566c8, .35, 0, { transparent: true, opacity: .93 }); g.add(boite(9, 9, 4.8, b, X, 1.2, Z, .25), boite(12.8, .9, 4.8, b, X, 3.4, Z, .15), cyl(2.3, 1.4, b, X - 2, 6.3, Z)); const h = new T.Group(); h.position.set(X - 2, 7.4, Z); h.add(cyl(.9, .7, M.blanc, 0, 0, 0), boite(1.3, .4, 6, M.blanc, 0, .2, -2.4, .18)); g.add(h); P.forEach((p, i) => cable(g, [X - 4.6, Z - .9 + i * .9], p, [0x6b3f22, 0xd8281c, 0xee7414][i], i)); const r = a => { h.rotation.y = (a - 90) * Math.PI / 180; }; r(90); g.userData.maj = e => { if (e) r(e.s.angle ?? 90); }; },
+    lcd(g, c, P, n) { const X = 0, Z = 20.5 + n * 15; g.add(boite(31.5, .6, 14.2, pcb(0x1f7a42), X, -2.4, Z, .3), boite(28, 2, 9.4, M.noir, X, -1.2, Z, .3)); const [o, m] = ecran3d(25.4, 6, 1024, 242); o.rotation.x = -Math.PI / 2; o.position.set(X, -.18, Z); g.add(o); const vide = () => m("", (x, w, h) => { x.fillStyle = "#1b2f63"; x.fillRect(0, 0, w, h); }); vide(); P.forEach((p, i) => cable(g, [X - 14 + i, Z - 6.6], p, [0x1c1d1f, 0xd8281c, 0x2358c9, 0xf0bd14][i], i));
+      g.userData.maj = (e, C) => { if (!e || !e.s.ok) return vide(); const L = lignesDe(e, C, "lcd") || ["", ""]; m("|" + L[0] + "|" + L[1], (x, w, h) => { x.fillStyle = "#2a55e8"; x.fillRect(0, 0, w, h); x.font = "600 82px Consolas, monospace"; x.textBaseline = "middle"; x.textAlign = "center"; for (let l = 0; l < 2; l++) for (let i = 0; i < 16; i++) { x.fillStyle = "#2349cc"; x.fillRect(i * 64 + 3, l * 121 + 5, 58, 111); x.fillStyle = "#f3f7ff"; x.fillText(L[l][i] || "", i * 64 + 32, l * 121 + 62); } }); }; },
+    relais(g) { pattesLigne(g, 6); g.add(boite(6.6, 11.4, .5, pcb(0x15508c), 0, 6.6, -.35, .1), boite(5.2, 6.2, 6, mat(0x2a63c9, .4), 0, 6.6, 2.9, .2)); marque(g, "relais", 1.6); const t = texte("5V 10A", 4, 1.1); t.position.set(0, 7, 5.92); g.add(t); const l = voyant(g, 2, 2.7, .05, 0xff3a22); g.userData.maj = e => l(e && e.s.actif ? 1 : 0); },
+    pont(g) { pattesLigne(g, 6); debout(g, 6.8, 7, 0x1b1d20); marque(g, "pont", 1.6); g.add(boite(2, 1.6, .6, M.noir, 0, 3.6, .1, .05), boite(4, 2.4, 2.4, mat(0x1f8a4a, .5), 0, 6.3, .9, .1)); const t = texte("L9110S", 2.6, .7); t.position.set(0, 2.45, -.09); g.add(t); },
+    buzzer(g, c, d) { g.add(cyl(2.35, 3.2, M.noir, 0, 2.1, 0), cyl(.45, .05, mat(0, 1), 0, 3.72, 0)); aPlat(g, "+", .9, .9, -1.4, 3.73, 0); pattesBas(g, d, 1.2, .6); g.userData.maj = e => { g.children[0].scale.setScalar(e && e.s.sonne ? 1 + Math.random() * .012 : 1); }; },
+    oled(g) { pattesLigne(g, 4); debout(g, 10.8, 10.8, 0x17305e); marque(g, "oled", 1.5); g.add(boite(10.4, 6.4, .5, M.noir, 0, 6.4, .02, .05)); const [o, m] = ecran3d(9.2, 4.6, 512, 256); o.position.set(0, 6.6, .3); g.add(o); const vide = () => m("", (x, w, h) => { x.fillStyle = "#050607"; x.fillRect(0, 0, w, h); }); vide(); g.userData.maj = (e, C) => { const L = lignesDe(e, C, "oled"); if (!L) return vide(); m("|" + L.join("|"), (x, w, h) => { x.fillStyle = "#050607"; x.fillRect(0, 0, w, h); x.fillStyle = "#dff4ff"; x.font = "600 42px Consolas, monospace"; x.textBaseline = "middle"; L.forEach((t, i) => x.fillText(t, 8, 34 + i * 63, w - 16)); }); }; },
+    neo(g) { pattesLigne(g, 4); g.add(boite(20.6, 4, .5, pcb(0x1b1d20), 0, 3.4, -.35, .1)); marque(g, "neo", 1.9); const ms = []; for (let i = 0; i < 8; i++) { const m = new T.MeshStandardMaterial({ color: 0xf2f2ee, emissive: 0, roughness: .4 }); ms.push(m); g.add(maille(new T.RoundedBoxGeometry(1.9, 1.9, .5, 2, .1), m, -8.75 + i * 2.5, 4, .1)); } const l = new T.PointLight(0xffffff, 0, 40, 1.7); l.position.set(0, 5, 5); g.add(l); g.userData.maj = e => { const k = e && e.s.rgb, on = k && k.some(Boolean); for (const m of ms) { if (on) m.emissive.setRGB(...k.map(v => (v / 255) ** 1.5)); m.emissiveIntensity = on ? 3 : 0; } if (on) l.color.setRGB(...k.map(v => v / 255)); l.intensity = on ? 90 : 0; }; }
+  });
   function cable(g, [x, z], p, coul, i) {
     const s = Math.sign(p.x - x) || 1, h = 2.6 + i * .7; g.add(tube([V(x, 0, z), V(x + s * 1.2, .8, z), V((x * 2 + p.x) / 3, h, (z * 2 + p.z) / 3), V(p.x - s * 1.6, h * .8, p.z), V(p.x, .9, p.z), V(p.x, .1, p.z)], .25, mat(coul, .5), 70)); g.add(cyl(.12, .8, M.metal, p.x, -.2, p.z));
   }
@@ -112,7 +164,8 @@ function Fabrique() {
 
   function piece(c, n = 0) {
     const g = new T.Group(), P = c.p.map(posTrou);
-    if (/^(fil|pile|moteur)$/.test(c.t)) F[c.t](g, c, P, n);
+    if (/^(fil|pile|moteur|servo|lcd)$/.test(c.t)) F[c.t](g, c, P, n);
+    else if (CARTES[c.t]) { if (!CARTES[c.t].fixe) { const K = CARTES[c.t]; g.position.set(P[0].x + (K.n - 1) / 2, 0, (P[0].z + P.at(-1).z) / 2); } carte3d(g, c); }
     else if (P.length === 2) { const [a, b] = P; g.position.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2); g.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); F[c.t](g, c, Math.max(.01, Math.hypot(a.x - b.x, a.z - b.z))); }
     else { g.position.set(P.reduce((s, p) => s + p.x, 0) / P.length, 0, P.reduce((s, p) => s + p.z, 0) / P.length); F[c.t](g, c); }
     g.userData.id = c.id; return g;

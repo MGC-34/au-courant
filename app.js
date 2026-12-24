@@ -254,8 +254,10 @@ const VUES = {
       <div class="duo"><div class="panneau"><h2>${TR(`12 dernières semaines`, `Last 12 weeks`)}</h2><div class="jours" role="img" aria-label="${TR(`${pl(nj, "jour")} de pratique au total`, `${pl(nj, "day")} of practice in total`)}">${cases.join("")}</div></div>
       <div class="panneau"><h2>${TR(`Révisions prévues`, `Upcoming reviews`)}</h2><ul class="echeances"><li>${TR(`Maintenant`, `Now`)} <b>${dus().length}</b></li><li>${TR(`Plus tard aujourd'hui`, `Later today`)} <b>${g(t, f)}</b></li><li>${TR(`Demain`, `Tomorrow`)} <b>${g(f, f + JOUR)}</b></li><li>${TR(`Dans la semaine`, `Within a week`)} <b>${g(f + JOUR, f + 7 * JOUR)}</b></li></ul></div></div>
       <div class="panneau"><h2>${TR(`Leçon par leçon`, `Lesson by lesson`)}</h2><table class="tableau"><thead><tr>${TR(`<th>Leçon</th>`, `<th>Lesson</th>`)}${TR(`<th>Maîtrise</th>`, `<th>Mastery</th>`)}<th class="cache-mobile">${TR(`Apprise le`, `Learned on`)}</th><th>${TR(`Prochain rappel`, `Next review`)}</th></tr></thead><tbody>${LECONS.map(l => { const a = apprise(l), m = Math.round(maitrise(l) * 100); return `<tr class="${a ? "" : "discret"}"><td><button type="button" data-l="${l.id}">${l.n}. ${l.t}</button></td><td>${a ? `<span class="jauge" role="img" aria-label="${m}${PC}" title="${m}${PC}"><i style="width:${m}%"></i></span>` : TR("à découvrir", "not started")}</td><td class="cache-mobile">${a ? new Date(S.faites[l.id]).toLocaleDateString(REGION, { day: "numeric", month: "short", year: "numeric" }) : ""}</td><td>${a ? quand(l) : ""}</td></tr>`; }).join("")}</tbody></table></div>
+      <div class="panneau" id="compteur"></div>
       <div class="panneau"><h2>${TR(`Sauvegarde</h2>`, `Backup</h2>`)}<p>${TR(`Ta progression et tes projets sont enregistrés sur cet appareil. Exporte-la pour la garder ou la transférer.`, `Your progress and projects are saved on this device. Export them to keep a copy or move them elsewhere.`)}</p><div class="actions"><button type="button" class="bouton second" id="exp">${TR(`Exporter</button>`, `Export</button>`)}<button type="button" class="bouton second" id="imp">${TR(`Importer</button>`, `Import</button>`)}<button type="button" class="bouton danger" id="raz">${TR(`Tout effacer</button>`, `Erase everything</button>`)}</div><input type="file" id="fic" accept=".json" hidden></div>`;
     $$("[data-l]", v).forEach(b => b.onclick = () => ouvrirLecon(parId[b.dataset.l]));
+    panneauCompteur($("#compteur"));
     $("#exp").onclick = exporter;
     $("#imp").onclick = () => $("#fic").click();
     $("#fic").onchange = async e => {
@@ -326,7 +328,7 @@ const enAppli = () => {
 let aInstaller = (/\.github\.io$/.test(location.hostname) || location.port === "5541") && !enAppli(), invite = null, installee = false;
 addEventListener("beforeinstallprompt", e => { if (!aInstaller) return; e.preventDefault(); invite = e; afficher(); });
 addEventListener("appinstalled", () => { invite = null; installee = true; if (aInstaller) afficher(); });
-FENETRE_APPLI.addEventListener("change", () => { if (aInstaller && enAppli()) { aInstaller = false; afficher(); } });
+FENETRE_APPLI.addEventListener("change", () => { if (aInstaller && enAppli()) { aInstaller = false; lancerComptage(); afficher(); } });
 function marcheASuivre() {
   const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
   const T = {
@@ -344,11 +346,37 @@ function pageInstaller(v) {
   v.innerHTML = `<section class="installer"><img src="icone-192.png" alt="" width="96" height="96"><h1>${installee ? TR("Au courant est installée.", "Au courant is installed.") : TR("Installe Au courant.", "Install Au courant.")}</h1>
     ${installee ? `<p>${TR("Ouvre-la depuis son icône, puis ferme cet onglet.", "Open it from its icon, then close this tab.")}</p>` : `<p>${TR("28 leçons d'électronique et un atelier 3D, dans une appli gratuite qui marche sans internet. Elle s'utilise installée, pas dans le navigateur.", "28 electronics lessons and a 3D workshop, in a free app that works offline. It runs as an installed app, not in the browser.")}</p>
     ${invite ? `<button type="button" class="bouton" id="inst">${TR("Installer l'appli", "Install the app")}</button>` : `<p class="panneau">${ici ? ici[1] : TR("Ce navigateur ne sait pas installer l'appli. Ouvre cette page avec Chrome, Edge ou Safari.", "This browser cannot install the app. Open this page in Chrome, Edge or Safari.")}</p>`}
-    <p class="discret">${TR("Déjà installée ? Ouvre-la depuis son icône.", "Already installed? Open it from its icon.")}</p>
+    <p class="discret">${TR("Déjà installée ? Ouvre-la depuis son icône.", "Already installed? Open it from its icon.")}</p><p class="discret">${TR("L'appli compte ses installations de façon anonyme. Tu peux le désactiver dans Suivi.", "The app counts its installs anonymously. You can turn this off in Progress.")}</p>
     <details><summary>${TR("Sur un autre appareil", "On another device")}</summary><ul>${autres.map(([a, b]) => `<li><b>${a}</b><br>${b}</li>`).join("")}</ul></details>`}
     ${n ? `<p class="discret">${TR("Ta progression faite dans ce navigateur est toujours là. Si l'appli ne la retrouve pas, enregistre-la ici, puis utilise Suivi, « Importer ».", "The progress you made in this browser is still here. If the app does not pick it up, save it here, then use Progress, “Import”.")}</p><button type="button" class="petit" id="expi">${TR("Exporter ma progression", "Export my progress")}</button>` : ""}</section>`;
   if ($("#inst")) $("#inst").onclick = async () => { const i = invite; invite = null; await i.prompt(); await i.userChoice; if (aInstaller) afficher(); };
   if ($("#expi")) $("#expi").onclick = exporter;
+}
+/* ---------- Compteur anonyme ----------
+   Chaque appareil ajoute 1 à la première ouverture, puis 1 par mois d'utilisation. Rien d'autre n'est envoyé : ni identifiant, ni progression.
+   Les onglets de navigateur, les tests et les copies locales ne comptent pas. */
+const COMPTEUR = "https://abacus.jasoncameron.dev", ESPACE = "au-courant-appli", CLE_COMPTE = "aucourant.compte";
+const moisCle = (d = new Date()) => `actifs-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const surWindows = location.hostname === "au-courant.local", comptable = () => stockage && location.search !== "?verif" && (surWindows || (/\.github\.io$/.test(location.hostname) && !aInstaller));
+const lireCompte = () => { try { const c = JSON.parse(localStorage.getItem(CLE_COMPTE)); return obj(c) ? c : {}; } catch { return {}; } };
+const appelCompteur = async chemin => { const r = await fetch(`${COMPTEUR}/${chemin}`, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8000) }); if (r.status === 404) return 0; if (!r.ok) throw new Error("compteur " + r.status); const v = (await r.json()).value; if (!Number.isInteger(v) || v < 0) throw new Error("compteur illisible"); return v; };
+let comptage = null;
+async function compter() {
+  const noter = x => { try { localStorage.setItem(CLE_COMPTE, JSON.stringify({ ...lireCompte(), ...x })); } catch { } };
+  if (!comptable() || lireCompte().non) return;
+  try { if (!lireCompte().installe) { await appelCompteur(`hit/${ESPACE}/installe-${surWindows ? "windows" : "navigateur"}`); noter({ installe: true }); } const m = moisCle(); if (lireCompte().mois !== m) { await appelCompteur(`hit/${ESPACE}/${m}`); noter({ mois: m }); } } catch { /* hors ligne : nouvel essai à la prochaine ouverture */ }
+}
+const lancerComptage = () => comptage ||= compter().finally(() => { comptage = null; });
+function panneauCompteur(z) {
+  z.innerHTML = `<h2>${TR("Utilisation de l'appli", "App usage")}</h2><div id="cpt"><p class="discret">${TR("Lecture des chiffres…", "Loading the figures…")}</p></div><p class="discret">${TR("Un appareil compte une fois à la première ouverture, puis une fois par mois. Aucun nom, identifiant ni progression n'est envoyé. Le service Abacus, qui tient le compte, voit passer l'adresse internet comme n'importe quel site.", "A device counts once when first opened, then once a month. No name, identifier or progress is sent. The Abacus service that keeps the count sees the internet address, as any website does.")}</p><label class="champ-compte"><input type="checkbox" id="cptoui" ${lireCompte().non ? "" : "checked"}> ${TR("Compter cet appareil", "Count this device")}</label>`;
+  $("#cptoui", z).onchange = e => { try { localStorage.setItem(CLE_COMPTE, JSON.stringify({ ...lireCompte(), non: !e.target.checked })); } catch { } if (e.target.checked) lancerComptage(); };
+  (async () => {
+    let h; try {
+      await comptage; const [w, n, m] = await Promise.all(["installe-windows", "installe-navigateur", moisCle()].map(k => appelCompteur(`get/${ESPACE}/${k}`)));
+      h = `<div class="chiffres"><div><b>${nb(w + n)}</b><span>${TR("appareils depuis le début", "devices since the start")}</span></div><div><b>${nb(m)}</b><span>${TR("actifs ce mois-ci", "active this month")}</span></div><div><b>${nb(w)}</b><span>${TR("sur l'appli Windows", "on the Windows app")}</span></div><div><b>${nb(n)}</b><span>${TR("installés depuis le site", "installed from the website")}</span></div></div>`;
+    } catch { h = `<p>${TR("Chiffres indisponibles : vérifie ta connexion, puis reviens sur cette page.", "Figures unavailable: check your connection, then come back to this page.")}</p>`; }
+    const c = $("#cpt", z); if (c) c.innerHTML = h;
+  })();
 }
 let vueCourante;
 function afficher() {
@@ -362,7 +390,7 @@ function afficher() {
 addEventListener("hashchange", () => { if (!seance) afficher(); else fermer(); });
 addEventListener("resize", tracer);
 setInterval(() => { if (!seance) pastille(); }, 30e3);
-sauver(); theme(); afficher();
+sauver(); theme(); lancerComptage(); afficher();
 if (document.fonts) document.fonts.ready.then(tracer);
 /* Version en ligne : garde une copie pour le hors-ligne. Inutile dans l'application de bureau et en double-clic. */
 if ("serviceWorker" in navigator && /\.github\.io$|^localhost$/.test(location.hostname) && location.port !== "5540") navigator.serviceWorker.register("sw.js").catch(e => console.warn("Hors-ligne indisponible", e));

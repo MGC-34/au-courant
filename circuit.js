@@ -5,27 +5,32 @@ const COUL_LED = {
   rouge: { nom: TR("rouge", "red"), v: 2.0, c: 0xff2a1a }, orange: { nom: "orange", v: 2.05, c: 0xff7a12 }, jaune: { nom: TR("jaune", "yellow"), v: 2.1, c: 0xffc21a },
   vert: { nom: TR("verte", "green"), v: 2.2, c: 0x2bff4e }, bleu: { nom: TR("bleue", "blue"), v: 3.0, c: 0x2b6bff }, blanc: { nom: TR("blanche", "white"), v: 3.0, c: 0xf2f6ff }
 };
-const trouLu = h => { const m = /^([+-][hb]|[a-j])(\d+)$/.exec(h || ""); return m && +m[2] >= 1 && +m[2] <= 30 ? [m[1], +m[2]] : null; };
+const trouLu = h => { const m = /^([+-][hb]|[a-jur])(\d+)$/.exec(h || ""); return m && +m[2] >= 1 && +m[2] <= (m[1] === "u" ? 32 : m[1] === "r" ? 40 : 30) ? [m[1], +m[2]] : null; };
 /* Trous reliés sous la plaque : même groupe */
-function groupe(h) { const t = trouLu(h); return !t ? null : t[0].length === 2 ? t[0] : t[1] + ("abcde".includes(t[0]) ? "H" : "B"); }
-const nomTrou = h => { const t = trouLu(h); return !t ? "?" : t[0].length === 2 ? TR(`ligne ${t[0][0] === "+" ? "+" : "−"} du ${t[0][1] === "h" ? "haut" : "bas"}, trou ${t[1]}`, `${t[0][1] === "h" ? "top" : "bottom"} ${t[0][0] === "+" ? "+" : "−"} rail, hole ${t[1]}`) : h; };
+function groupe(h) { const t = trouLu(h); return !t ? null : t[0].length === 2 ? t[0] : t[0] === "u" || t[0] === "r" ? t[0] + t[1] : t[1] + ("abcde".includes(t[0]) ? "H" : "B"); }
+const nomTrou = h => { const t = trouLu(h); return !t ? "?" : t[0] === "u" ? TR(`Uno, broche ${CARTES.uno.br[t[1] - 1].nom}`, `Uno, pin ${CARTES.uno.br[t[1] - 1].nom}`) : t[0] === "r" ? TR(`Raspberry Pi, patte ${t[1]} (${CARTES.rpi.br[t[1] - 1].nom})`, `Raspberry Pi, pin ${t[1]} (${CARTES.rpi.br[t[1] - 1].nom})`) : t[0].length === 2 ? TR(`ligne ${t[0][0] === "+" ? "+" : "−"} du ${t[0][1] === "h" ? "haut" : "bas"}, trou ${t[1]}`, `${t[0][1] === "h" ? "top" : "bottom"} ${t[0][0] === "+" ? "+" : "−"} rail, hole ${t[1]}`) : h; };
 
 class Circuit {
   constructor(comps, etats = {}) {
     this.comps = comps; this.t = 0;
     const par = {}, f = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
-    for (const c of comps) for (const h of c.p) { const g = groupe(h); par[g] ??= g; }
+    const nb = {}; for (const c of comps) for (const h of c.p) { const g = groupe(h); nb[g] = (nb[g] || 0) + 1; }
+    /* Les broches de carte où rien n'est branché n'entrent pas dans le calcul */
+    for (const c of comps) { for (const h of c.p) { const g = groupe(h); if (!estCarte(c.t) || nb[g] > 1) par[g] ??= g; } if (estCarte(c.t)) par["@" + c.id] = "@" + c.id; }
     for (const c of comps) if (c.t === "fil") par[f(groupe(c.p[0]))] = f(groupe(c.p[1]));
     this.racine = g => g in par ? f(g) : null;
-    const pile = comps.find(c => c.t === "pile"), ref = pile ? this.racine(groupe(pile.p[1])) : null;
+    const pile = comps.find(c => c.t === "pile"), carte = comps.find(c => estCarte(c.t)), ref = pile ? this.racine(groupe(pile.p[1])) : carte ? "@" + carte.id : null;
     this.idx = {}; let n = 0;
     for (const g of Object.keys(par)) { const r = f(g); if (!(r in this.idx)) this.idx[r] = r === ref ? -1 : n++; }
     this.n = n; this.x = new Float64Array(n); this.A = Array.from({ length: n }, () => new Float64Array(n)); this.b = new Float64Array(n);
-    this.el = comps.filter(c => c.t !== "fil").map(c => ({ c, n: c.p.map(h => this.idx[this.racine(groupe(h))]), s: etats[c.id] || (etats[c.id] = { chaleur: 0, hs: false, vc: 0, q: 0, j: [0, 0] }), i: 0, u: 0, p: 0 }));
+    this.el = comps.filter(c => c.t !== "fil").map(c => ({ c, n: c.p.map(h => this.idx[this.racine(groupe(h))]), gi: this.idx["@" + c.id], s: etats[c.id] || (etats[c.id] = { chaleur: 0, hs: false, vc: 0, q: 0, j: [0, 0] }), i: 0, u: 0, p: 0 }));
     this.etats = etats;
+    for (const e of this.el) if (estCarte(e.c.t)) { e.s.bride ||= {}; if (!e.s.puce || e.s.puce.cle !== JSON.stringify(e.c.prog)) e.s.puce = new Puce(e.c); }
+    this.cartes = this.el.filter(e => estCarte(e.c.t)); const use = r => this.cartes.some(e => e.c.prog.some(r));
+    this.pwm = use(x => x.o === "pwm" || (x.o === "suit" && x.c === "pwm"));
     this.nl = this.el.some(e => /^(led|diode|npn|nmos)$/.test(e.c.t));
-    this.fin = this.el.some(e => e.c.t === "ne555") || (this.el.some(e => e.c.t === "piezo") && this.el.some(e => e.c.t === "cond"));
-    this.dt = this.fin ? 5e-5 : this.el.some(e => e.c.t === "cond") ? 1 / 960 : 1 / 60;
+    this.fin = this.el.some(e => e.c.t === "ne555") || (this.el.some(e => e.c.t === "piezo") && this.el.some(e => e.c.t === "cond")) || use(x => x.o === "son" && x.n > 0);
+    this.dt = this.fin ? 5e-5 : this.pwm ? 5e-4 : this.cartes.length || this.el.some(e => e.c.t === "cond") ? 1 / 960 : 1 / 60;
   }
   v(n) { return n < 0 ? 0 : this.x[n]; }
   noeud(h) { const r = this.racine(groupe(h)); return r === null ? null : this.idx[r]; }
@@ -78,7 +83,9 @@ class Circuit {
           if (this.v(vcc) - this.v(gnd) < 2) break;
           this.G(vcc, gnd, 1 / 3000);
           if (s.q) { this.G(out, vcc, .1); this.I(out, vcc, 1.2 * .1); } else { this.G(out, gnd, .1); this.G(dis, gnd, .1); }
+          break;
         }
+        default: poserPlus(this, e);
       }
     }
   }
@@ -94,7 +101,7 @@ class Circuit {
     return b;
   }
   pas(dt = this.dt) {
-    const { x, n } = this; let ok = false;
+    const { x, n } = this; let ok = false; for (const e of this.cartes) if (e.s.alim && !e.s.hs) e.s.puce.avancer(this, e, dt);
     for (let it = 0; it < 80; it++) {
       this.poser(dt); const y = this.gauss(); let ecart = 0;
       for (let i = 0; i < n; i++) { let d = y[i] - x[i]; if (this.nl) d = Math.max(-3, Math.min(3, d)); ecart = Math.max(ecart, Math.abs(d)); x[i] += d; }
@@ -124,8 +131,9 @@ class Circuit {
           const vcc = V(7) - V(0); e.u = vcc; if (vcc < 2) { s.q = 0; break; }
           const ctl = V(4) - V(0); e.i = s.q ? (V(7) - 1.2 - V(2)) * .1 : (V(2) - V(0)) * .1;
           if (V(3) - V(0) < .7) s.q = 0; else if (V(1) - V(0) < ctl / 2) s.q = 1; else if (V(5) - V(0) > ctl) s.q = 0;
-          lim = Math.max(vcc / 16.5, Math.abs(e.i) / .25, vcc < -1 ? 9 : 0);
+          lim = Math.max(vcc / 16.5, Math.abs(e.i) / .25, vcc < -1 ? 9 : 0); break;
         }
+        default: lim = mesurerPlus(this, e, dt);
       }
       if (c.t === "ne555" && V(7) - V(0) < -1) lim = 9;
       s.chaleur += (Math.min(lim, 60) - s.chaleur) * Math.min(1, dt / .35);
@@ -142,10 +150,12 @@ function diagnostiquer(comps, circ) {
   const m = [], dire = (niv, t, c) => m.push({ niv, t, id: c && c.id });
   if (!comps.length) return m;
   const pile = comps.find(c => c.t === "pile");
-  if (!pile) dire("info", TR("Il manque une alimentation. Ajoute une pile et relie ses fils aux lignes + et −.", "There is no power supply. Add a battery and connect its wires to the + and − rails."));
+  if (!pile && !comps.some(c => estCarte(c.t))) dire("info", TR("Il manque une alimentation. Ajoute une pile ou une carte, et relie-la aux lignes + et −.", "There is no power supply. Add a battery or a board, and connect it to the + and − rails."));
   const C = circ || new Circuit(comps), N = h => C.noeud(h), comptes = {};
   for (const c of comps) for (const h of c.p) comptes[groupe(h)] = (comptes[groupe(h)] || 0) + 1;
+  diagnostiquerPlus(comps, C, circ, dire);
   for (const c of comps) {
+    if (PIECES[c.t].genre) continue;
     const nom = PIECES[c.t].nom, et = C.etats[c.id] || {}, e = C.el.find(e => e.c === c);
     if (et.hs) { dire("mal", { led: TR("LED grillée : trop de courant. Ajoute une résistance en série ou augmente sa valeur.", "LED burned out: too much current. Add a resistor in series or increase its value."), res: TR("Résistance brûlée : elle dissipe plus que son quart de watt. Prends une valeur plus grande.", "Resistor burned out: it is dissipating more than its quarter watt. Use a higher value."), npn: TR("Transistor grillé. Vérifie la résistance de base et le courant demandé (100 mA maximum).", "Transistor burned out. Check the base resistor and the current you are asking for (100 mA maximum)."), cond: TR("Condensateur éclaté : monté à l'envers ou tension trop forte.", "Capacitor burst: connected backwards, or voltage too high."), ne555: TR("NE555 grillé : alimentation inversée, trop forte, ou sortie en court-circuit.", "NE555 burned out: supply reversed or too high, or output shorted."), pot: TR("Potentiomètre brûlé : trop de courant dans la piste. Ajoute une résistance en série.", "Potentiometer burned out: too much current through the track. Add a resistor in series.") }[c.t] || TR(`${nom} hors service : limite dépassée.`, `${nom} out of order: limit exceeded.`), c); continue; }
     if (c.t === "pile") { if (N(c.p[0]) === N(c.p[1])) dire("mal", TR("Court-circuit : le + et le − de l'alimentation sont reliés directement. En vrai, ça chauffe fort. Retire le fil en trop.", "Short circuit: the + and − of the power supply are connected directly. In real life, this gets very hot. Remove the extra wire."), c); else if (circ && e.i > 2) dire("mal", TR("L'alimentation débite plus de 2 A : il y a presque un court-circuit quelque part.", "The power supply is delivering more than 2 A: there is close to a short circuit somewhere."), c); continue; }
