@@ -247,3 +247,8 @@ body[data-vue=atelier] { height: 100dvh; display: flex; flex-direction: column; 
 @media (max-width: 1080px) { .a-palette .a-genres button { font-size: .66rem; padding: 3px 1px; } .a-palette h3 { font-size: .68rem; margin: 8px 0 0; text-align: center; } }
 @media (max-width: 760px) { .a-palette h3 { align-self: center; flex: none; } .a-genres { position: static; flex: 0 0 auto; flex-direction: column; margin: 0; padding: 0; } .a-palette .a-genres button { flex: 0 0 auto; } }
 .champ-compte { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.a-fiche p { margin: 0 0 10px; line-height: 1.45; } .a-fiche b { display: block; font: 600 .86rem var(--titre); color: var(--encre2); }
+.a-quoi { margin: 0 0 6px; line-height: 1.45; } .a-plus { margin-bottom: 12px; } .a-plus summary { cursor: pointer; color: var(--encre2); } .a-plus .a-fiche { margin-top: 8px; } .a-plus .a-fiche p:first-child { display: none; }
+#dlg:has(.a-guide) { width: min(680px, calc(100vw - 24px)); max-width: none; } .a-guide { max-height: 56vh; overflow-y: auto; margin-top: 14px; padding-right: 10px; } #dlg .a-cherche input { flex: 1; min-width: 0; }
+.a-guide h3 { font-size: 1.05rem; margin: 18px 0 4px; } .a-guide section:first-child h3 { margin-top: 0; } .a-guide article { display: flex; gap: 16px; padding: 16px 0; border-top: 1px solid var(--trait); } .a-guide article[hidden] { display: none; } .a-guide article > div { min-width: 0; flex: 1; } .a-guide h4 { font: 600 1.02rem var(--titre); margin: 0; } .a-guide .ico { flex: none; width: 52px; } .a-guide .ico .trait { stroke-width: 3; }
+@media (max-width: 680px) { .a-guide .ico { width: 36px; } .a-guide article { gap: 10px; } #dlg:has(.a-guide) { padding: 18px; } }
